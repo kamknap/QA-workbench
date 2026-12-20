@@ -60,12 +60,31 @@ export const mockProjects: Project[] = [
 ]
 
 export const mockAssets: ProjectAsset[] = [
-  { id: "a-1", projectId: "p-shopflow", url: loginImg, caption: "Sign-in page with error" },
-  { id: "a-2", projectId: "p-shopflow", url: productsImg, caption: "Product listing" },
-  { id: "a-3", projectId: "p-shopflow", url: cartImg, caption: "Cart with discount applied" },
+  {
+    id: "a-1",
+    projectId: "p-shopflow",
+    storagePath: "mock/p-shopflow/a-1.svg",
+    url: loginImg,
+    caption: "Sign-in page with error",
+  },
+  {
+    id: "a-2",
+    projectId: "p-shopflow",
+    storagePath: "mock/p-shopflow/a-2.svg",
+    url: productsImg,
+    caption: "Product listing",
+  },
+  {
+    id: "a-3",
+    projectId: "p-shopflow",
+    storagePath: "mock/p-shopflow/a-3.svg",
+    url: cartImg,
+    caption: "Cart with discount applied",
+  },
   {
     id: "a-4",
     projectId: "p-shopflow",
+    storagePath: "mock/p-shopflow/a-4.svg",
     url: checkoutImg,
     caption: "Checkout: shipping and payment",
   },

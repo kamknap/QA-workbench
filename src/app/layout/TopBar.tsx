@@ -94,8 +94,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => {
-              signOut()
-              navigate("/login")
+              void signOut().then(() => navigate("/login"))
             }}
             data-testid="sign-out"
           >

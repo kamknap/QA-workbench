@@ -1,34 +1,39 @@
-import { Info } from "lucide-react"
+import { AlertTriangle } from "lucide-react"
 import { useI18n } from "@/app/providers/language"
 import { LanguageToggle } from "@/components/LanguageToggle"
 import { useState } from "react"
-import { Navigate, useLocation, useNavigate } from "react-router"
+import { Navigate, useLocation } from "react-router"
 import { useSession } from "@/app/providers/session"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { supabaseConfigError } from "@/lib/supabase"
 
 export function LoginPage() {
-  const { session, signIn } = useSession()
-  const navigate = useNavigate()
+  const { session, isLoading, signIn } = useSession()
   const location = useLocation()
-  const [email, setEmail] = useState("kamil@example.com")
+  const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<"invalid" | "failed" | null>(null)
+  const [pending, setPending] = useState(false)
   const { t } = useI18n()
-
-  if (session) return <Navigate to="/" replace />
 
   const from = (location.state as { from?: string } | null)?.from ?? "/"
 
-  const submit = (e: React.FormEvent) => {
+  if (isLoading) return null
+  // A successful sign-in sets the session, which lands here and returns to `from`.
+  if (session) return <Navigate to={from} replace />
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.includes("@")) {
       setError("invalid")
       return
     }
-    signIn(email)
-    navigate(from, { replace: true })
+    setPending(true)
+    const { ok } = await signIn(email.trim(), password)
+    setPending(false)
+    if (!ok) setError("failed")
   }
 
   return (
@@ -77,17 +82,28 @@ export function LoginPage() {
           </div>
           {error && (
             <p id="login-error" role="alert" className="text-[13px] text-destructive">
-              {t("login.invalidEmail")}
+              {error === "invalid" ? t("login.invalidEmail") : t("login.failed")}
             </p>
           )}
-          <Button type="submit" className="w-full" data-testid="sign-in">
-            {t("login.submit")}
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={pending || !!supabaseConfigError}
+            data-testid="sign-in"
+          >
+            {pending ? t("login.signingIn") : t("login.submit")}
           </Button>
         </form>
-        <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
-          <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-          {t("login.prototypeNote")}
-        </p>
+        {supabaseConfigError && (
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 text-xs text-destructive"
+            data-testid="config-error"
+          >
+            <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />
+            {t("login.configError")}
+          </p>
+        )}
       </div>
     </div>
   )

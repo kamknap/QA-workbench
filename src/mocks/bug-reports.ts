@@ -42,6 +42,8 @@ export const mockBugReports: BugReport[] = [
     severity: "minor",
     priority: "medium",
     notesForReporter: [],
+    assetIds: [],
+    generated: true,
     createdAt: "2026-12-19T14:05:00Z",
   },
   {
@@ -60,6 +62,8 @@ export const mockBugReports: BugReport[] = [
     severity: "critical",
     priority: "highest",
     notesForReporter: [],
+    assetIds: [],
+    generated: true,
     createdAt: "2026-12-17T10:22:00Z",
   },
   {
@@ -74,6 +78,8 @@ export const mockBugReports: BugReport[] = [
     severity: "trivial",
     priority: "low",
     notesForReporter: [],
+    assetIds: [],
+    generated: true,
     createdAt: "2026-12-12T08:47:00Z",
   },
 ]

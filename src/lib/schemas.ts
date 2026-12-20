@@ -26,33 +26,42 @@ export type Project = z.infer<typeof projectSchema>
 export const projectAssetSchema = z.object({
   id: z.string(),
   projectId: z.string(),
+  /** Object path in the private "screenshots" bucket: {uid}/{projectId}/{uuid}.{ext}. */
+  storagePath: z.string(),
+  /** Short-lived signed URL for display; empty when it could not be created. */
   url: z.string(),
   caption: z.string(),
 })
 export type ProjectAsset = z.infer<typeof projectAssetSchema>
 
-export const severitySchema = z.enum(["critical", "major", "minor", "trivial"])
-export type Severity = z.infer<typeof severitySchema>
-export const prioritySchema = z.enum(["highest", "high", "medium", "low", "lowest"])
-export type Priority = z.infer<typeof prioritySchema>
+export {
+  bugReportDraftSchema,
+  prioritySchema,
+  severitySchema,
+  type BugReportDraft,
+  type Priority,
+  type Severity,
+} from "@shared/tasks.ts"
+import { prioritySchema, severitySchema } from "@shared/tasks.ts"
 
-/** Output of the `bug_report.polish` task (SPEC 5.1). */
-export const bugReportDraftSchema = z.object({
+/**
+ * A saved report. Looser than the model output: manual entries may leave fields
+ * empty (SPEC 4.4), only the title is required.
+ */
+export const bugReportSchema = z.object({
+  id: z.string(),
+  projectId: z.string(),
+  rawNotes: z.string(),
   title: z.string().min(1).max(120),
-  steps: z.array(z.string().min(1)).min(1),
-  expected: z.string().min(1),
-  actual: z.string().min(1),
+  steps: z.array(z.string()),
+  expected: z.string(),
+  actual: z.string(),
   environment: z.string(),
   severity: severitySchema,
   priority: prioritySchema,
   notesForReporter: z.array(z.string()),
-})
-export type BugReportDraft = z.infer<typeof bugReportDraftSchema>
-
-export const bugReportSchema = bugReportDraftSchema.extend({
-  id: z.string(),
-  projectId: z.string(),
-  rawNotes: z.string(),
+  assetIds: z.array(z.string()).default([]),
+  generated: z.boolean().default(false),
   createdAt: z.string(),
 })
 export type BugReport = z.infer<typeof bugReportSchema>

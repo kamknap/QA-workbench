@@ -5,7 +5,8 @@ import globals from "globals"
 import tseslint from "typescript-eslint"
 
 export default tseslint.config(
-  { ignores: ["dist", ".wrangler", "node_modules"] },
+  // supabase/functions/llm is Deno code, checked by `deno lint` (CI); _shared is linted here.
+  { ignores: ["dist", ".wrangler", "node_modules", "supabase/functions/llm"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

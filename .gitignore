@@ -9,3 +9,9 @@ dist
 /coverage
 __pycache__
 .pytest_cache
+
+# Supabase local CLI state
+supabase/.temp
+supabase/.branches
+supabase/functions/.env
+supabase/functions/**/deno.lock

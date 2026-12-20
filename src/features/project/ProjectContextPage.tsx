@@ -26,7 +26,13 @@ import {
 } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { useDeleteProject, useSaveProject } from "@/lib/queries"
+import {
+  useAssets,
+  useBugReports,
+  useDeleteProject,
+  useRequirements,
+  useSaveProject,
+} from "@/lib/queries"
 import { cn } from "@/lib/utils"
 import type { Platform, Project } from "@/lib/schemas"
 import { RequirementList } from "@/features/requirements/RequirementList"
@@ -44,7 +50,7 @@ export function ProjectContextPage() {
   }, [project, active?.id, setActiveProjectId])
 
   if (isLoading) return null
-  if (!project) return <Navigate to={active ? `/projects/${active.id}` : "/settings"} replace />
+  if (!project) return <Navigate to={active ? `/projects/${active.id}` : "/projects"} replace />
   return <ProjectEditor key={project.id + project.updatedAt} project={project} />
 }
 
@@ -59,15 +65,29 @@ function ProjectEditor({ project }: { project: Project }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(project)
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setDraft((d) => ({ ...d, [k]: v }))
 
-  const onSave = () => save.mutate(draft, { onSuccess: () => toast.success(t("pc.saved")) })
+  const { data: requirements = [] } = useRequirements(project.id)
+  const { data: reports = [] } = useBugReports(project.id)
+  const { data: shots = [] } = useAssets(project.id)
 
-  const onDelete = async () => {
-    await remove.mutateAsync(project.id)
-    const next = projects.find((p) => p.id !== project.id)
-    if (next) setActiveProjectId(next.id)
-    toast.success(t("pc.deleted", { name: project.name }))
-    navigate(next ? `/projects/${next.id}` : "/settings")
-  }
+  const onSave = () =>
+    save.mutate(
+      { ...draft, name: draft.name.trim() || project.name },
+      {
+        onSuccess: () => toast.success(t("pc.saved")),
+        onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
+      },
+    )
+
+  const onDelete = () =>
+    remove.mutate(project.id, {
+      onSuccess: () => {
+        const next = projects.find((p) => p.id !== project.id)
+        if (next) setActiveProjectId(next.id)
+        toast.success(t("pc.deleted", { name: project.name }))
+        navigate(next ? `/projects/${next.id}` : "/projects")
+      },
+      onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
+    })
 
   return (
     <div className={cn("grid gap-4", dirty && "pb-16 md:pb-0")}>
@@ -254,11 +274,23 @@ function ProjectEditor({ project }: { project: Project }) {
             <DialogTitle>{t("pc.deleteTitle", { name: project.name })}</DialogTitle>
             <DialogDescription>{t("pc.deleteBody")}</DialogDescription>
           </DialogHeader>
+          <p className="text-[13px]" data-testid="delete-project-counts">
+            {t("pc.deleteCounts", {
+              requirements: requirements.length,
+              reports: reports.length,
+              shots: shots.length,
+            })}
+          </p>
           <DialogFooter>
             <DialogClose asChild>
               <Button variant="ghost">{t("common.cancel")}</Button>
             </DialogClose>
-            <Button variant="destructive" onClick={onDelete} data-testid="confirm-delete-project">
+            <Button
+              variant="destructive"
+              onClick={onDelete}
+              disabled={remove.isPending}
+              data-testid="confirm-delete-project"
+            >
               {t("pc.deleteProject")}
             </Button>
           </DialogFooter>

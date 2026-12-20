@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { TEST_CASES_ENABLED } from "@/app/features"
 import { useDeleteRequirement, useLinks, useRequirements } from "@/lib/queries"
 import { nextRequirementKey } from "@/lib/requirement-key"
 import { cn } from "@/lib/utils"
@@ -101,17 +102,19 @@ export function RequirementList({
                     <span className="line-clamp-2 text-[13px] text-muted-foreground">{r.body}</span>
                   )}
                 </button>
-                <span
-                  className={cn(
-                    "mt-px shrink-0 rounded-md border px-1.5 py-px font-mono text-[11px]",
-                    count === 0
-                      ? "border-sev-critical/40 text-sev-critical"
-                      : "text-muted-foreground",
-                  )}
-                  title={tp("req.linked", count)}
-                >
-                  {count} TC
-                </span>
+                {TEST_CASES_ENABLED && (
+                  <span
+                    className={cn(
+                      "mt-px shrink-0 rounded-md border px-1.5 py-px font-mono text-[11px]",
+                      count === 0
+                        ? "border-sev-critical/40 text-sev-critical"
+                        : "text-muted-foreground",
+                    )}
+                    title={tp("req.linked", count)}
+                  >
+                    {count} TC
+                  </span>
+                )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -127,14 +130,17 @@ export function RequirementList({
                     <DropdownMenuItem onSelect={() => setEditing({ draft: r, n: Date.now() })}>
                       <Pencil /> {t("common.edit")}
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => navigate(`/scenarios?requirement=${r.id}`)}>
-                      <ListChecks /> {t("req.generate")}
-                    </DropdownMenuItem>
+                    {TEST_CASES_ENABLED && (
+                      <DropdownMenuItem onSelect={() => navigate(`/scenarios?requirement=${r.id}`)}>
+                        <ListChecks /> {t("req.generate")}
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem
                       variant="destructive"
                       onSelect={() =>
                         del.mutate(r.id, {
                           onSuccess: () => toast.success(t("req.deleted", { key: r.key })),
+                          onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
                         })
                       }
                     >
