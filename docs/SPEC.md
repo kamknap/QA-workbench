@@ -126,7 +126,7 @@ UI: review list (accept / edit / discard per case), bulk approve, save to `test_
 Requirements × test cases. Shows per-requirement count, highlights uncovered requirements, filter by technique/type/status. Click to link/unlink.
 
 ### 5.3a Test case library (stage 2)
-All saved test cases of the active project: table on desktop, cards on a phone; filter by requirement, technique, type, status and tag; search by key or title. Open a case to edit all fields and steps, change status, link requirements. Bulk select for status change, delete and export (5.4). This page is where exports start.
+All saved test cases of the active project: table on desktop, cards on a phone; filter by requirement, technique, type, status and tag; search by key or title. Open a case to edit all fields and steps, change status, link requirements. Bulk select for status change, delete and export (5.4). This page is where exports start. The case opens in a side panel (URL `?tc=<id>`); clicking a test case number in Coverage (5.3) opens the same panel.
 
 ### 5.4 Exports (stage 2, extended later)
 Pure functions in `src/lib/exporters/` with unit tests:

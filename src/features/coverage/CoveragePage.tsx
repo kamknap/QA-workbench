@@ -2,13 +2,8 @@ import { Circle, CircleDot } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useActiveProject } from "@/app/providers/active-project"
 import { EmptyState, PageHeader } from "@/components/ModuleLayout"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { FilterSelect } from "@/components/FilterSelect"
+import { TestCaseSheet } from "@/features/test-cases/TestCaseSheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { buildCoverage, filterTestCases, toggleLink, type CoverageFilter } from "@/lib/coverage"
 import { useLinks, useRequirements, useSetLinks, useTestCases } from "@/lib/queries"
@@ -20,41 +15,6 @@ import {
   testTypeSchema,
 } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
-
-function FilterSelect({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (v: string) => void
-}) {
-  return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className="text-[12px] font-medium text-muted-foreground">
-        {label}
-      </label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} size="sm" className="w-full min-w-36 capitalize" data-testid={id}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">All</SelectItem>
-          {options.map((o) => (
-            <SelectItem key={o.value} value={o.value} className="capitalize">
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
 
 export function CoveragePage() {
   const { project } = useActiveProject()
@@ -69,6 +29,7 @@ export function CoveragePage() {
     status: "all",
   })
 
+  const [openId, setOpenId] = useState<string | null>(null)
   const visible = useMemo(() => filterTestCases(testCases, filter), [testCases, filter])
   const rows = useMemo(
     () => buildCoverage(requirements, visible, links),
@@ -82,7 +43,7 @@ export function CoveragePage() {
     <div className="grid gap-4">
       <PageHeader
         title="Coverage matrix"
-        description="Requirements × test cases. Click a cell to link or unlink."
+        description="Requirements × test cases. Click a cell to link or unlink, a test case number to open it."
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -150,14 +111,20 @@ export function CoveragePage() {
                   <th key={tc.id} scope="col" className="px-1 py-2 align-bottom font-normal">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <span tabIndex={0} className="grid justify-items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setOpenId(tc.id)}
+                          aria-label={`Open ${tc.key}: ${tc.title}`}
+                          className="grid justify-items-center gap-0.5 rounded px-1 py-0.5 hover:bg-muted"
+                          data-testid={`open-${tc.key}`}
+                        >
                           <span className="font-mono text-[11px] font-medium">
                             {tc.key.replace("TC-", "")}
                           </span>
                           <span className="font-mono text-[10px] text-muted-foreground">
                             {TECHNIQUE_SHORT[tc.technique]}
                           </span>
-                        </span>
+                        </button>
                       </TooltipTrigger>
                       <TooltipContent>
                         {tc.key}: {tc.title} · {tc.type} · {tc.status}
@@ -223,6 +190,10 @@ export function CoveragePage() {
           </table>
         </div>
       )}
+      <TestCaseSheet
+        testCase={testCases.find((t) => t.id === openId) ?? null}
+        onClose={() => setOpenId(null)}
+      />
     </div>
   )
 }

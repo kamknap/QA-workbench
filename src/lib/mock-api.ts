@@ -4,7 +4,7 @@
  * resets on reload.
  */
 import { z } from "zod"
-import { mockBugReports, mockPolishedDraft } from "@/mocks/bug-reports"
+import { mockBugReports, mockPolishedDraft, mockPolishedDraftPl } from "@/mocks/bug-reports"
 import { mockAssets, mockProjects } from "@/mocks/projects"
 import { mockLinks, mockRequirements } from "@/mocks/requirements"
 import { mockGeneratedScenarios, mockTestCases } from "@/mocks/test-cases"
@@ -102,8 +102,13 @@ export const api = {
   listBugReports: (projectId: string) =>
     delay(db.bugReports.filter((b) => b.projectId === projectId)),
   /** Mock of the `bug_report.polish` LLM task. */
-  polishBugReport: async (rawNotes: string, signal?: AbortSignal): Promise<BugReportDraft> => {
-    const out = await delay(mockPolishedDraft, GENERATE_MS, signal)
+  polishBugReport: async (
+    rawNotes: string,
+    outputLanguage: "en" | "pl",
+    signal?: AbortSignal,
+  ): Promise<BugReportDraft> => {
+    const fixture = outputLanguage === "pl" ? mockPolishedDraftPl : mockPolishedDraft
+    const out = await delay(fixture, GENERATE_MS, signal)
     // Prototype hook to show the error path: notes containing "#fail" simulate invalid output.
     if (rawNotes.includes("#fail")) throw new MockLlmError("invalid_model_output")
     return bugReportDraftSchema.parse(out)
@@ -159,6 +164,25 @@ export const api = {
       }
     }
     return delay(cases.length)
+  },
+  updateTestCase: (tc: TestCase, requirementIds: string[]) => {
+    const saved = testCaseSchema.parse(tc)
+    const i = db.testCases.findIndex((x) => x.id === tc.id)
+    if (i >= 0) db.testCases[i] = saved
+    db.links = [
+      ...db.links.filter((l) => l.testCaseId !== tc.id),
+      ...requirementIds.map((requirementId) => ({ requirementId, testCaseId: tc.id })),
+    ]
+    return delay(saved)
+  },
+  setTestCaseStatus: (ids: string[], status: TestCase["status"]) => {
+    for (const tc of db.testCases) if (ids.includes(tc.id)) tc.status = status
+    return delay(ids.length)
+  },
+  deleteTestCases: (ids: string[]) => {
+    db.testCases = db.testCases.filter((t) => !ids.includes(t.id))
+    db.links = db.links.filter((l) => !ids.includes(l.testCaseId))
+    return delay(ids.length)
   },
   listLinks: () => delay(db.links),
   setLinks: (links: RequirementTestLink[]) => {

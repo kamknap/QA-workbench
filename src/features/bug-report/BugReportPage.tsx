@@ -35,14 +35,16 @@ export function BugReportPage() {
   const [env, setEnv] = useState<string>(NO_ENV)
   const [device, setDevice] = useState<string>(NO_ENV)
   const [selected, setSelected] = useState<string[]>(["a-3"])
-  const gen = useGenerate((raw: string, signal: AbortSignal) => api.polishBugReport(raw, signal))
+  const gen = useGenerate((raw: string, outputLanguage: "en" | "pl", signal: AbortSignal) =>
+    api.polishBugReport(raw, outputLanguage, signal),
+  )
   const save = useSaveBugReport(project?.id ?? "")
   const { data: assets = [] } = useAssets(project?.id ?? "")
 
   if (!project) return null
 
   const draft = gen.state.status === "success" ? gen.state.data : null
-  const generate = () => gen.run(notes)
+  const generate = () => gen.run(notes, lang)
 
   /** Manual entry works for confidential projects too (SPEC 4.4). */
   const writeManually = () => {

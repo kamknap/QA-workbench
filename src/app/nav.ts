@@ -11,6 +11,7 @@ import {
   Settings,
   Stethoscope,
   Target,
+  TestTubes,
   Webhook,
 } from "lucide-react"
 
@@ -35,6 +36,7 @@ export const moduleNav: NavItem[] = [
   { label: "Bug Report", to: "/bug-report", icon: Bug, testId: "nav-bug-report" },
   { label: "Requirements", to: "/requirements", icon: ClipboardList, testId: "nav-requirements" },
   { label: "Scenarios", to: "/scenarios", icon: ListChecks, testId: "nav-scenarios" },
+  { label: "Test cases", to: "/test-cases", icon: TestTubes, testId: "nav-test-cases" },
   { label: "Coverage", to: "/coverage", icon: Grid3x3, testId: "nav-coverage" },
   {
     label: "Requirement Review",
