@@ -1,6 +1,6 @@
 import { Lock, Save, Trash2 } from "lucide-react"
 import { useEffect, useState } from "react"
-import { Navigate, useNavigate, useParams } from "react-router"
+import { Link, Navigate, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
 import { PageHeader, Panel } from "@/components/ModuleLayout"
@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useDeleteProject, useSaveProject } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 import type { Platform, Project } from "@/lib/schemas"
+import { RequirementList } from "@/features/requirements/RequirementList"
 import { PairListEditor } from "./PairListEditor"
 import { ScreenshotGrid } from "./ScreenshotGrid"
 
@@ -142,6 +143,42 @@ function ProjectEditor({ project }: { project: Project }) {
             </div>
           </Panel>
 
+          <Panel
+            title="Requirements"
+            actions={
+              <Link to="/requirements" className="text-[12px] text-primary hover:underline">
+                Open full list
+              </Link>
+            }
+          >
+            <RequirementList projectId={project.id} compact />
+          </Panel>
+
+          <Panel title="Environments">
+            <PairListEditor
+              id="environments"
+              items={draft.environments}
+              keyField="name"
+              valueField="details"
+              keyLabel="Name"
+              valueLabel="Details (URL, build, test data, notes)"
+              addLabel="Add environment"
+              onChange={(v) => set("environments", v)}
+            />
+          </Panel>
+          <Panel title="Devices and browsers">
+            <PairListEditor
+              id="devices"
+              items={draft.devices}
+              keyField="name"
+              valueField="details"
+              keyLabel="Device or browser"
+              valueLabel="Details (OS, version, resolution)"
+              addLabel="Add device"
+              onChange={(v) => set("devices", v)}
+            />
+          </Panel>
+
           <Panel title="Glossary">
             <PairListEditor
               id="glossary"
@@ -165,19 +202,6 @@ function ProjectEditor({ project }: { project: Project }) {
               valueLabel="Description"
               addLabel="Add role"
               onChange={(v) => set("roles", v)}
-            />
-          </Panel>
-
-          <Panel title="Environments">
-            <PairListEditor
-              id="environments"
-              items={draft.environments}
-              keyField="name"
-              valueField="details"
-              keyLabel="Name"
-              valueLabel="Details (URL, browser, build)"
-              addLabel="Add environment"
-              onChange={(v) => set("environments", v)}
             />
           </Panel>
         </div>

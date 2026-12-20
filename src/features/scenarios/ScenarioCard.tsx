@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Pencil, Undo2, X } from "lucide-react"
+import { Check, ChevronDown, Pencil, Plus, Undo2, X } from "lucide-react"
 import { useState } from "react"
 import { KeyChip, PriorityBadge, TypeBadge } from "@/components/StatusBadges"
 import { Button } from "@/components/ui/button"
@@ -13,14 +13,18 @@ export function ScenarioCard({
   decision,
   onDecide,
   onChange,
+  startEditing = false,
 }: {
   tc: TestCase
   decision: Decision
   onDecide: (d: Decision) => void
   onChange: (tc: TestCase) => void
+  startEditing?: boolean
 }) {
-  const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [open, setOpen] = useState(startEditing)
+  const [editing, setEditing] = useState(startEditing)
+  const setStep = (i: number, field: "action" | "data" | "expected", v: string) =>
+    onChange({ ...tc, steps: tc.steps.map((x, j) => (j === i ? { ...x, [field]: v } : x)) })
   const discarded = decision === "discarded"
 
   return (
@@ -76,7 +80,9 @@ export function ScenarioCard({
               </span>
             ))}
           </div>
-          <p className="text-[12px] text-muted-foreground italic">{tc.rationale}</p>
+          {tc.rationale && (
+            <p className="text-[12px] text-muted-foreground italic">{tc.rationale}</p>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {decision === "pending" ? (
@@ -130,11 +136,21 @@ export function ScenarioCard({
       </div>
       {open && (
         <div className="border-t px-3 py-2.5 text-[13px]">
-          {tc.preconditions && (
-            <p className="mb-2">
-              <span className="text-muted-foreground">Preconditions: </span>
-              {tc.preconditions}
-            </p>
+          {editing ? (
+            <Input
+              aria-label="Preconditions"
+              placeholder="Preconditions"
+              value={tc.preconditions}
+              onChange={(e) => onChange({ ...tc, preconditions: e.target.value })}
+              className="mb-2 h-7"
+            />
+          ) : (
+            tc.preconditions && (
+              <p className="mb-2">
+                <span className="text-muted-foreground">Preconditions: </span>
+                {tc.preconditions}
+              </p>
+            )
           )}
           <ol className="grid gap-2 sm:gap-0">
             <li className="hidden grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)] gap-2 pb-1 text-[11px] font-medium text-muted-foreground uppercase sm:grid">
@@ -146,33 +162,48 @@ export function ScenarioCard({
             {tc.steps.map((s, i) => (
               <li
                 key={i}
-                className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 border-t py-1.5 sm:grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)]"
+                className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 border-t py-1.5 sm:grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)]"
               >
                 <span className="row-span-3 font-mono text-[12px] text-muted-foreground sm:row-span-1">
                   {i + 1}
                 </span>
-                <span>{s.action}</span>
-                <span className="font-mono text-[12px] text-muted-foreground">{s.data || "—"}</span>
                 {editing ? (
-                  <Input
-                    aria-label={`Expected result, step ${i + 1}`}
-                    value={s.expected}
-                    onChange={(e) =>
-                      onChange({
-                        ...tc,
-                        steps: tc.steps.map((x, j) =>
-                          j === i ? { ...x, expected: e.target.value } : x,
-                        ),
-                      })
-                    }
-                    className="h-7"
-                  />
+                  (["action", "data", "expected"] as const).map((field) => (
+                    <Input
+                      key={field}
+                      aria-label={`${field === "data" ? "Test data" : field === "action" ? "Action" : "Expected result"}, step ${i + 1}`}
+                      placeholder={
+                        field === "data" ? "Data" : field === "action" ? "Action" : "Expected"
+                      }
+                      value={s[field]}
+                      onChange={(e) => setStep(i, field, e.target.value)}
+                      className={cn("h-7", field === "data" && "font-mono text-[12px]")}
+                    />
+                  ))
                 ) : (
-                  <span>{s.expected}</span>
+                  <>
+                    <span>{s.action}</span>
+                    <span className="font-mono text-[12px] text-muted-foreground">
+                      {s.data || "—"}
+                    </span>
+                    <span>{s.expected}</span>
+                  </>
                 )}
               </li>
             ))}
           </ol>
+          {editing && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-1"
+              onClick={() =>
+                onChange({ ...tc, steps: [...tc.steps, { action: "", data: "", expected: "" }] })
+              }
+            >
+              <Plus /> Add step
+            </Button>
+          )}
         </div>
       )}
     </li>

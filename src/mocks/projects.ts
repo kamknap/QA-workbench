@@ -27,6 +27,12 @@ export const mockProjects: Project[] = [
       { name: "STAGE", details: "https://stage.shopflow.test · payment sandbox" },
       { name: "PROD", details: "https://shopflow.test · read-only checks" },
     ],
+    devices: [
+      { name: "Desktop Chrome", details: "Chrome 131 · Windows 11 · 1920×1080" },
+      { name: "Desktop Firefox", details: "Firefox 133 · macOS 15" },
+      { name: "iPhone 15", details: "Safari · iOS 18 · 390×844" },
+      { name: "Galaxy S20", details: "Chrome · Android 13 · 360×800" },
+    ],
     isConfidential: false,
     updatedAt: "2026-12-18T09:12:00Z",
   },
@@ -41,7 +47,13 @@ export const mockProjects: Project[] = [
       { name: "Technician", description: "Executes jobs on site." },
       { name: "Dispatcher", description: "Assigns jobs from the web back office." },
     ],
-    environments: [{ name: "QA", details: "Pixel 8 · Android 15 · build 2.14.0-rc2" }],
+    environments: [
+      { name: "QA", details: "Build 2.14.0-rc2 · back office https://qa.fieldops.test" },
+    ],
+    devices: [
+      { name: "Pixel 8", details: "Android 15" },
+      { name: "Zebra TC58", details: "Android 13 · rugged scanner" },
+    ],
     isConfidential: true,
     updatedAt: "2026-12-10T15:40:00Z",
   },

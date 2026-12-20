@@ -13,10 +13,12 @@ import {
   bugReportDraftSchema,
   bugReportSchema,
   projectSchema,
+  requirementSchema,
   testCaseSchema,
   type BugReport,
   type BugReportDraft,
   type Project,
+  type Requirement,
   type RequirementTestLink,
   type TestCase,
 } from "@/lib/schemas"
@@ -75,6 +77,7 @@ export const api = {
       glossary: [],
       roles: [],
       environments: [],
+      devices: [],
       isConfidential: false,
       updatedAt: new Date().toISOString(),
     }
@@ -123,6 +126,24 @@ export const api = {
 
   listRequirements: (projectId: string) =>
     delay(db.requirements.filter((r) => r.projectId === projectId)),
+  /** Create (no id) or update a requirement. Keys must be unique within a project. */
+  saveRequirement: (r: Omit<Requirement, "id"> & { id?: string }) => {
+    const clash = db.requirements.some(
+      (x) =>
+        x.projectId === r.projectId && x.key.toLowerCase() === r.key.toLowerCase() && x.id !== r.id,
+    )
+    if (clash) return Promise.reject(new Error(`Key ${r.key} is already used in this project.`))
+    const saved = requirementSchema.parse({ ...r, id: r.id ?? newId("r") })
+    const i = db.requirements.findIndex((x) => x.id === saved.id)
+    if (i >= 0) db.requirements[i] = saved
+    else db.requirements.push(saved)
+    return delay(saved)
+  },
+  deleteRequirement: (id: string) => {
+    db.requirements = db.requirements.filter((r) => r.id !== id)
+    db.links = db.links.filter((l) => l.requirementId !== id)
+    return delay(true)
+  },
   listTestCases: (projectId: string) =>
     delay(db.testCases.filter((t) => t.projectId === projectId)),
   /** Mock of the `scenarios.generate` LLM task. */

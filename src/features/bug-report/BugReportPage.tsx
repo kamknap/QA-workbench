@@ -1,4 +1,4 @@
-import { Bug, Check } from "lucide-react"
+import { Bug, Check, PenLine } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
@@ -8,6 +8,7 @@ import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
 import { EmptyState, ModuleLayout, PageHeader, Panel } from "@/components/ModuleLayout"
 import { useGenerate } from "@/components/useGenerate"
+import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
   Select,
@@ -32,6 +33,7 @@ export function BugReportPage() {
   const { lang } = useOutputLanguage()
   const [notes, setNotes] = useState(mockRawNotes)
   const [env, setEnv] = useState<string>(NO_ENV)
+  const [device, setDevice] = useState<string>(NO_ENV)
   const [selected, setSelected] = useState<string[]>(["a-3"])
   const gen = useGenerate((raw: string, signal: AbortSignal) => api.polishBugReport(raw, signal))
   const save = useSaveBugReport(project?.id ?? "")
@@ -41,6 +43,27 @@ export function BugReportPage() {
 
   const draft = gen.state.status === "success" ? gen.state.data : null
   const generate = () => gen.run(notes)
+
+  /** Manual entry works for confidential projects too (SPEC 4.4). */
+  const writeManually = () => {
+    const envDetails = project.environments.find((e) => e.name === env)
+    const deviceDetails = project.devices.find((d) => d.name === device)
+    gen.set({
+      title: "",
+      steps: [""],
+      expected: "",
+      actual: "",
+      environment: [
+        envDetails && `${envDetails.name} · ${envDetails.details}`,
+        deviceDetails && `${deviceDetails.name} (${deviceDetails.details})`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      severity: "minor",
+      priority: "medium",
+      notesForReporter: [],
+    })
+  }
 
   const openFromHistory = (r: BugReport, copy = false) => {
     setNotes(r.rawNotes)
@@ -72,25 +95,48 @@ export function BugReportPage() {
                   />
                 </div>
 
-                <div className="grid gap-1.5">
-                  <Label htmlFor="br-input-env">Environment</Label>
-                  <Select value={env} onValueChange={setEnv}>
-                    <SelectTrigger
-                      id="br-input-env"
-                      className="w-full"
-                      data-testid="input-environment"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_ENV}>Not specified</SelectItem>
-                      {project.environments.map((e) => (
-                        <SelectItem key={e.name} value={e.name}>
-                          {e.name} <span className="text-muted-foreground">· {e.details}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="br-input-env">Environment</Label>
+                    <Select value={env} onValueChange={setEnv}>
+                      <SelectTrigger
+                        id="br-input-env"
+                        className="w-full"
+                        data-testid="input-environment"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_ENV}>Not specified</SelectItem>
+                        {project.environments.map((e) => (
+                          <SelectItem key={e.name} value={e.name}>
+                            {e.name} <span className="text-muted-foreground">· {e.details}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="br-input-device">Device or browser</Label>
+                    <Select value={device} onValueChange={setDevice}>
+                      <SelectTrigger
+                        id="br-input-device"
+                        className="w-full"
+                        data-testid="input-device"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_ENV}>Not specified</SelectItem>
+                        {project.devices.map((e) => (
+                          <SelectItem key={e.name} value={e.name}>
+                            {e.name} <span className="text-muted-foreground">· {e.details}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
                 <fieldset className="grid gap-1.5">
@@ -151,13 +197,18 @@ export function BugReportPage() {
                   <span className="text-[11px] text-muted-foreground">
                     Output language: <span className="font-mono uppercase">{lang}</span>
                   </span>
-                  <AiActionButton
-                    onClick={generate}
-                    disabled={!notes.trim() || gen.state.status === "loading"}
-                    data-testid="generate"
-                  >
-                    Generate
-                  </AiActionButton>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" onClick={writeManually} data-testid="write-manually">
+                      <PenLine /> Write manually
+                    </Button>
+                    <AiActionButton
+                      onClick={generate}
+                      disabled={!notes.trim() || gen.state.status === "loading"}
+                      data-testid="generate"
+                    >
+                      Generate
+                    </AiActionButton>
+                  </div>
                 </div>
               </div>
             </Panel>
@@ -174,7 +225,8 @@ export function BugReportPage() {
           <>
             {gen.state.status === "idle" && (
               <EmptyState icon={<Bug />} title="No report yet" data-testid="bug-report-empty">
-                Write your notes and press Generate. You can edit every field before saving.
+                Write your notes and press Generate, or fill in the report yourself with Write
+                manually. You can edit every field before saving and copying.
               </EmptyState>
             )}
             {gen.state.status === "loading" && (
