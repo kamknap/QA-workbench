@@ -210,7 +210,7 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] Responsive (desktop + 390 px phone) and light/dark.
 - [x] PR with Cloudflare preview URL and screenshots (desktop + mobile) of each screen in the PR description.
 - [x] Interface translated EN/PL (4.3), test case library (5.3a) with open-from-Coverage.
-- [ ] **Stop. Owner reviews the prototype and requests changes. Iterate until approved.**
+- [x] **Stop. Owner reviews the prototype and requests changes. Iterate until approved.** Accepted by the owner on 2026-12-20 (PRs #1–#4).
 
 ### Stage 1 — Foundation + Bug Report Polisher
 - [ ] Supabase migrations: `projects`, `project_assets`, `requirements`, `bug_reports`, `llm_usage`, RLS, storage bucket + policies.
@@ -253,3 +253,4 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-20 · Gaps found in the SPEC review added: test case library (5.3a), `rationale` / `priority` / key rules on `test_cases`, `project_id` on `llm_usage` and `requirement_reviews`, drafts persisted during review, cascade delete incl. Storage, password-only auth, limits 10/min and 200/day, free-plan constraints (7a), backlog (7b). · Approved by the owner.
 - 2026-12-20 · Visual direction changed from "Graphite" to "Notebook": Google Sans Flex + Google Sans Code (OFL, via @fontsource), flat chrome with an inset rounded workspace sheet, panels as notebook cells with a run marker gutter, pill buttons, Google-style blue. · Owner: Graphite looked like every AI-made project; wanted a technical, minimal look like Google Colab.
 - 2026-12-20 · The EN/PL toggle translates the whole interface, not only AI output. Own typed flat-key dictionaries in `src/i18n/` (no i18n library); AI output follows the interface language unless overridden in Settings; exports use the output language. · Owner: switching only the AI output language felt broken; the interface should switch too. A ~300-key app does not need a library, and typed keys catch missing translations at build time.
+- 2026-12-20 · Stage 0 prototype accepted; Stage 1 started. · Owner approved after PRs #1–#4.
