@@ -111,6 +111,37 @@ export function useSaveTestCases(pid: string) {
   })
 }
 
+function useInvalidateTestCases(pid: string) {
+  const qc = useQueryClient()
+  return () => {
+    qc.invalidateQueries({ queryKey: qk.testCases(pid) })
+    qc.invalidateQueries({ queryKey: qk.links })
+  }
+}
+
+export function useUpdateTestCase(pid: string) {
+  const onSuccess = useInvalidateTestCases(pid)
+  return useMutation({
+    mutationFn: (v: { tc: TestCase; requirementIds: string[] }) =>
+      api.updateTestCase(v.tc, v.requirementIds),
+    onSuccess,
+  })
+}
+
+export function useSetTestCaseStatus(pid: string) {
+  const onSuccess = useInvalidateTestCases(pid)
+  return useMutation({
+    mutationFn: (v: { ids: string[]; status: TestCase["status"] }) =>
+      api.setTestCaseStatus(v.ids, v.status),
+    onSuccess,
+  })
+}
+
+export function useDeleteTestCases(pid: string) {
+  const onSuccess = useInvalidateTestCases(pid)
+  return useMutation({ mutationFn: (ids: string[]) => api.deleteTestCases(ids), onSuccess })
+}
+
 export const useLinks = () => useQuery({ queryKey: qk.links, queryFn: api.listLinks })
 
 export function useSetLinks() {

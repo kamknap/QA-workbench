@@ -77,3 +77,26 @@ export const mockBugReports: BugReport[] = [
     createdAt: "2026-12-12T08:47:00Z",
   },
 ]
+
+/** The same mock result with `outputLanguage: "pl"`. */
+export const mockPolishedDraftPl: BugReportDraft = {
+  title: "Kod rabatowy znika z koszyka po zmianie ilości produktu",
+  steps: [
+    "Zaloguj się jako Customer na środowisku STAGE.",
+    "Dodaj dowolny produkt do koszyka.",
+    "Otwórz koszyk i zastosuj kod rabatowy SAVE10.",
+    "Zmień ilość produktu z 1 na 3.",
+  ],
+  expected:
+    "Rabat SAVE10 pozostaje zastosowany i jest przeliczony dla nowej sumy częściowej (10% z 3 sztuk).",
+  actual:
+    "Pozycja rabatu znika, a suma pokazuje pełną cenę. Odświeżenie strony nie przywraca rabatu.",
+  environment: "STAGE · https://stage.shopflow.test · Chrome",
+  severity: "major",
+  priority: "high",
+  notesForReporter: [
+    "Dodaj dokładną wersję Chrome i systemu operacyjnego.",
+    "Czy błąd występuje też przy zmniejszaniu ilości, czy tylko przy zwiększaniu?",
+    "Dołącz zrzut ekranu albo HAR żądania koszyka po zmianie ilości.",
+  ],
+}

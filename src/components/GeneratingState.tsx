@@ -1,8 +1,10 @@
 import { Loader2 } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
 export function GeneratingState({ label, onCancel }: { label: string; onCancel: () => void }) {
+  const { t } = useI18n()
   return (
     <div
       className="grid gap-3 rounded-lg border bg-card p-4"
@@ -15,7 +17,7 @@ export function GeneratingState({ label, onCancel }: { label: string; onCancel: 
           {label}
         </p>
         <Button variant="outline" size="sm" onClick={onCancel} data-testid="cancel-generate">
-          Cancel
+          {t("gen.cancel")}
         </Button>
       </div>
       <Skeleton className="h-8 w-3/4" />
@@ -28,18 +30,30 @@ export function GeneratingState({ label, onCancel }: { label: string; onCancel: 
   )
 }
 
-export function GenerateError({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function GenerateError({
+  message,
+  code,
+  onRetry,
+}: {
+  message: string
+  code?: string
+  onRetry: () => void
+}) {
+  const { t } = useI18n()
+  const known = code === "invalid_model_output" || code === "rate_limited" ? code : null
   return (
     <div
       role="alert"
       data-testid="generate-error"
       className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
     >
-      <p className="font-medium text-destructive">The model returned an invalid result</p>
-      <p className="text-[13px] text-muted-foreground">{message}</p>
+      <p className="font-medium text-destructive">
+        {known ? t(`errors.${known}.title`) : t("gen.failed")}
+      </p>
+      <p className="text-[13px] text-muted-foreground">{known ? t(`errors.${known}`) : message}</p>
       <div>
         <Button variant="outline" size="sm" onClick={onRetry} data-testid="retry-generate">
-          Try again
+          {t("gen.tryAgain")}
         </Button>
       </div>
     </div>

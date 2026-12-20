@@ -1,63 +1,19 @@
 import { Circle, CircleDot } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useActiveProject } from "@/app/providers/active-project"
+import { useI18n } from "@/app/providers/language"
 import { EmptyState, PageHeader } from "@/components/ModuleLayout"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { FilterSelect } from "@/components/FilterSelect"
+import { TestCaseSheet } from "@/features/test-cases/TestCaseSheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { buildCoverage, filterTestCases, toggleLink, type CoverageFilter } from "@/lib/coverage"
 import { useLinks, useRequirements, useSetLinks, useTestCases } from "@/lib/queries"
-import {
-  TECHNIQUE_LABELS,
-  TECHNIQUE_SHORT,
-  techniqueSchema,
-  testStatusSchema,
-  testTypeSchema,
-} from "@/lib/schemas"
+import { TECHNIQUE_SHORT, techniqueSchema, testStatusSchema, testTypeSchema } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
-
-function FilterSelect({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (v: string) => void
-}) {
-  return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className="text-[12px] font-medium text-muted-foreground">
-        {label}
-      </label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} size="sm" className="w-full min-w-36 capitalize" data-testid={id}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">All</SelectItem>
-          {options.map((o) => (
-            <SelectItem key={o.value} value={o.value} className="capitalize">
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  )
-}
 
 export function CoveragePage() {
   const { project } = useActiveProject()
+  const { t } = useI18n()
   const pid = project?.id ?? ""
   const { data: requirements = [] } = useRequirements(pid)
   const { data: testCases = [] } = useTestCases(pid)
@@ -69,6 +25,7 @@ export function CoveragePage() {
     status: "all",
   })
 
+  const [openId, setOpenId] = useState<string | null>(null)
   const visible = useMemo(() => filterTestCases(testCases, filter), [testCases, filter])
   const rows = useMemo(
     () => buildCoverage(requirements, visible, links),
@@ -80,68 +37,63 @@ export function CoveragePage() {
 
   return (
     <div className="grid gap-4">
-      <PageHeader
-        title="Coverage matrix"
-        description="Requirements × test cases. Click a cell to link or unlink."
-      />
+      <PageHeader title={t("cov.title")} description={t("cov.description")} />
 
       <div className="flex flex-wrap items-end gap-3">
         <FilterSelect
           id="filter-technique"
-          label="Technique"
+          label={t("filter.technique")}
           value={filter.technique}
-          options={techniqueSchema.options.map((t) => ({ value: t, label: TECHNIQUE_LABELS[t] }))}
+          options={techniqueSchema.options.map((v) => ({ value: v, label: t(`technique.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, technique: v as typeof f.technique }))}
         />
         <FilterSelect
           id="filter-type"
-          label="Type"
+          label={t("filter.type")}
           value={filter.type}
-          options={testTypeSchema.options.map((t) => ({ value: t, label: t }))}
+          options={testTypeSchema.options.map((v) => ({ value: v, label: t(`type.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, type: v as typeof f.type }))}
         />
         <FilterSelect
           id="filter-status"
-          label="Status"
+          label={t("filter.status")}
           value={filter.status}
-          options={testStatusSchema.options.map((t) => ({ value: t, label: t }))}
+          options={testStatusSchema.options.map((v) => ({ value: v, label: t(`status.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, status: v as typeof f.status }))}
         />
         <dl className="ml-auto flex gap-4 text-[13px]" data-testid="coverage-summary">
           <div>
-            <dt className="text-[12px] text-muted-foreground">Covered</dt>
+            <dt className="text-[12px] text-muted-foreground">{t("cov.covered")}</dt>
             <dd className="font-mono font-medium">
               {rows.length - uncovered}/{rows.length}
             </dd>
           </div>
           <div>
-            <dt className="text-[12px] text-muted-foreground">Uncovered</dt>
+            <dt className="text-[12px] text-muted-foreground">{t("cov.uncovered")}</dt>
             <dd className={cn("font-mono font-medium", uncovered > 0 && "text-sev-critical")}>
               {uncovered}
             </dd>
           </div>
           <div>
-            <dt className="text-[12px] text-muted-foreground">Test cases</dt>
+            <dt className="text-[12px] text-muted-foreground">{t("cov.testCases")}</dt>
             <dd className="font-mono font-medium">{visible.length}</dd>
           </div>
         </dl>
       </div>
 
       {requirements.length === 0 ? (
-        <EmptyState title="No requirements in this project">
-          Save requirements from the Scenario Generator or the Requirement Reviewer.
-        </EmptyState>
+        <EmptyState title={t("cov.noReqTitle")}>{t("cov.noReqBody")}</EmptyState>
       ) : (
         <div className="overflow-x-auto rounded-lg border bg-card" data-testid="coverage-matrix">
           <table className="w-full border-collapse text-[13px]">
-            <caption className="sr-only">Coverage of requirements by test cases</caption>
+            <caption className="sr-only">{t("cov.caption")}</caption>
             <thead>
               <tr className="border-b">
                 <th
                   scope="col"
                   className="sticky left-0 z-10 min-w-52 bg-card px-3 py-2 text-left font-medium"
                 >
-                  Requirement
+                  {t("cov.requirement")}
                 </th>
                 <th scope="col" className="px-2 py-2 text-center font-medium">
                   #
@@ -150,17 +102,23 @@ export function CoveragePage() {
                   <th key={tc.id} scope="col" className="px-1 py-2 align-bottom font-normal">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <span tabIndex={0} className="grid justify-items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setOpenId(tc.id)}
+                          aria-label={t("cov.open", { key: tc.key, title: tc.title })}
+                          className="grid justify-items-center gap-0.5 rounded px-1 py-0.5 hover:bg-muted"
+                          data-testid={`open-${tc.key}`}
+                        >
                           <span className="font-mono text-[11px] font-medium">
                             {tc.key.replace("TC-", "")}
                           </span>
                           <span className="font-mono text-[10px] text-muted-foreground">
                             {TECHNIQUE_SHORT[tc.technique]}
                           </span>
-                        </span>
+                        </button>
                       </TooltipTrigger>
                       <TooltipContent>
-                        {tc.key}: {tc.title} · {tc.type} · {tc.status}
+                        {tc.key}: {tc.title} · {t(`type.${tc.type}`)} · {t(`status.${tc.status}`)}
                       </TooltipContent>
                     </Tooltip>
                   </th>
@@ -188,7 +146,7 @@ export function CoveragePage() {
                     <span>{r.title}</span>
                     {count === 0 && (
                       <span className="ml-2 rounded border border-sev-critical/40 px-1 py-px text-[10px] font-medium text-sev-critical">
-                        Uncovered
+                        {t("cov.uncoveredBadge")}
                       </span>
                     )}
                   </th>
@@ -200,7 +158,10 @@ export function CoveragePage() {
                         <button
                           type="button"
                           aria-pressed={linked}
-                          aria-label={`${linked ? "Unlink" : "Link"} ${tc.key} ${linked ? "from" : "to"} ${r.key}`}
+                          aria-label={t(linked ? "cov.unlink" : "cov.link", {
+                            tc: tc.key,
+                            req: r.key,
+                          })}
                           onClick={() => setLinks.mutate(toggleLink(links, r.id, tc.id))}
                           className="group inline-flex size-9 items-center justify-center hover:bg-muted"
                           data-testid={`cell-${r.key}-${tc.key}`}
@@ -223,6 +184,10 @@ export function CoveragePage() {
           </table>
         </div>
       )}
+      <TestCaseSheet
+        testCase={testCases.find((x) => x.id === openId) ?? null}
+        onClose={() => setOpenId(null)}
+      />
     </div>
   )
 }

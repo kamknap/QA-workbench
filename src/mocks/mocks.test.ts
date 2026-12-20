@@ -7,7 +7,7 @@ import {
   requirementSchema,
   testCaseSchema,
 } from "@/lib/schemas"
-import { mockBugReports, mockPolishedDraft } from "./bug-reports"
+import { mockBugReports, mockPolishedDraft, mockPolishedDraftPl } from "./bug-reports"
 import { mockProjects } from "./projects"
 import { mockRequirements } from "./requirements"
 import { mockGeneratedScenarios, mockTestCases } from "./test-cases"
@@ -17,6 +17,7 @@ describe("mock data matches the domain schemas", () => {
     ["projects", z.array(projectSchema), mockProjects],
     ["bug reports", z.array(bugReportSchema), mockBugReports],
     ["polished draft", bugReportDraftSchema, mockPolishedDraft],
+    ["polished draft (pl)", bugReportDraftSchema, mockPolishedDraftPl],
     ["requirements", z.array(requirementSchema), mockRequirements],
     ["test cases", z.array(testCaseSchema), [...mockTestCases, ...mockGeneratedScenarios]],
   ])("%s", (_name, schema, data) => {

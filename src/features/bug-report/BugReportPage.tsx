@@ -2,7 +2,7 @@ import { Bug, Check, PenLine } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
-import { useOutputLanguage } from "@/app/providers/language"
+import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
@@ -31,18 +31,21 @@ const NO_ENV = "__none"
 export function BugReportPage() {
   const { project } = useActiveProject()
   const { lang } = useOutputLanguage()
+  const { t } = useI18n()
   const [notes, setNotes] = useState(mockRawNotes)
   const [env, setEnv] = useState<string>(NO_ENV)
   const [device, setDevice] = useState<string>(NO_ENV)
   const [selected, setSelected] = useState<string[]>(["a-3"])
-  const gen = useGenerate((raw: string, signal: AbortSignal) => api.polishBugReport(raw, signal))
+  const gen = useGenerate((raw: string, outputLanguage: "en" | "pl", signal: AbortSignal) =>
+    api.polishBugReport(raw, outputLanguage, signal),
+  )
   const save = useSaveBugReport(project?.id ?? "")
   const { data: assets = [] } = useAssets(project?.id ?? "")
 
   if (!project) return null
 
   const draft = gen.state.status === "success" ? gen.state.data : null
-  const generate = () => gen.run(notes)
+  const generate = () => gen.run(notes, lang)
 
   /** Manual entry works for confidential projects too (SPEC 4.4). */
   const writeManually = () => {
@@ -68,39 +71,36 @@ export function BugReportPage() {
   const openFromHistory = (r: BugReport, copy = false) => {
     setNotes(r.rawNotes)
     const d: BugReportDraft = { ...r }
-    gen.set(copy ? { ...d, title: `${d.title} (copy)` } : d)
+    gen.set(copy ? { ...d, title: `${d.title} ${t("br.copySuffix")}` } : d)
   }
 
   return (
     <div className="grid gap-4">
-      <PageHeader
-        title="Bug Report Polisher"
-        description="Turn rough notes into a clear, reproducible bug report."
-      />
+      <PageHeader title={t("br.title")} description={t("br.description")} />
       <ModuleLayout
         input={
           <>
             <Panel
-              title="Your notes"
+              title={t("br.yourNotes")}
               gutter={<RunMarker running={gen.state.status === "loading"} runs={gen.runs} />}
             >
               <div className="grid gap-3">
                 <ConfidentialNotice />
                 <div className="grid gap-1.5">
-                  <Label htmlFor="raw-notes">Raw notes</Label>
+                  <Label htmlFor="raw-notes">{t("br.rawNotes")}</Label>
                   <Textarea
                     id="raw-notes"
                     rows={6}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Paste what you noticed, in any language. Typos are fine."
+                    placeholder={t("br.rawPlaceholder")}
                     data-testid="raw-notes"
                   />
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="br-input-env">Environment</Label>
+                    <Label htmlFor="br-input-env">{t("br.environment")}</Label>
                     <Select value={env} onValueChange={setEnv}>
                       <SelectTrigger
                         id="br-input-env"
@@ -110,7 +110,7 @@ export function BugReportPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NO_ENV}>Not specified</SelectItem>
+                        <SelectItem value={NO_ENV}>{t("br.notSpecified")}</SelectItem>
                         {project.environments.map((e) => (
                           <SelectItem key={e.name} value={e.name}>
                             {e.name} <span className="text-muted-foreground">· {e.details}</span>
@@ -121,7 +121,7 @@ export function BugReportPage() {
                   </div>
 
                   <div className="grid gap-1.5">
-                    <Label htmlFor="br-input-device">Device or browser</Label>
+                    <Label htmlFor="br-input-device">{t("br.device")}</Label>
                     <Select value={device} onValueChange={setDevice}>
                       <SelectTrigger
                         id="br-input-device"
@@ -131,7 +131,7 @@ export function BugReportPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NO_ENV}>Not specified</SelectItem>
+                        <SelectItem value={NO_ENV}>{t("br.notSpecified")}</SelectItem>
                         {project.devices.map((e) => (
                           <SelectItem key={e.name} value={e.name}>
                             {e.name} <span className="text-muted-foreground">· {e.details}</span>
@@ -144,13 +144,11 @@ export function BugReportPage() {
 
                 <fieldset className="grid gap-1.5">
                   <legend className="mb-1.5 text-sm font-medium">
-                    Screenshots{" "}
+                    {t("br.screenshots")}{" "}
                     <span className="font-normal text-muted-foreground">({selected.length}/5)</span>
                   </legend>
                   {assets.length === 0 ? (
-                    <p className="text-[13px] text-muted-foreground">
-                      No screenshots in this project.
-                    </p>
+                    <p className="text-[13px] text-muted-foreground">{t("br.noScreenshots")}</p>
                   ) : (
                     <ul className="grid grid-cols-4 gap-2">
                       {assets.map((a) => {
@@ -198,18 +196,18 @@ export function BugReportPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-muted-foreground">
-                    Output language: <span className="font-mono uppercase">{lang}</span>
+                    {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
                   </span>
                   <div className="flex flex-wrap gap-2">
                     <Button variant="outline" onClick={writeManually} data-testid="write-manually">
-                      <PenLine /> Write manually
+                      <PenLine /> {t("br.writeManually")}
                     </Button>
                     <AiActionButton
                       onClick={generate}
                       disabled={!notes.trim() || gen.state.status === "loading"}
                       data-testid="generate"
                     >
-                      Generate
+                      {t("br.generate")}
                     </AiActionButton>
                   </div>
                 </div>
@@ -227,16 +225,15 @@ export function BugReportPage() {
         output={
           <>
             {gen.state.status === "idle" && (
-              <EmptyState icon={<Bug />} title="No report yet" data-testid="bug-report-empty">
-                Write your notes and press Generate, or fill in the report yourself with Write
-                manually. You can edit every field before saving and copying.
+              <EmptyState icon={<Bug />} title={t("br.emptyTitle")} data-testid="bug-report-empty">
+                {t("br.emptyBody")}
               </EmptyState>
             )}
             {gen.state.status === "loading" && (
-              <GeneratingState label="Polishing your notes…" onCancel={gen.cancel} />
+              <GeneratingState label={t("br.polishing")} onCancel={gen.cancel} />
             )}
             {gen.state.status === "error" && (
-              <GenerateError message={gen.state.message} onRetry={generate} />
+              <GenerateError message={gen.state.message} code={gen.state.code} onRetry={generate} />
             )}
             {draft && (
               <BugReportEditor
@@ -246,7 +243,7 @@ export function BugReportPage() {
                 onSave={() =>
                   save.mutate(
                     { rawNotes: notes, draft },
-                    { onSuccess: () => toast.success("Bug report saved") },
+                    { onSuccess: () => toast.success(t("br.saved")) },
                   )
                 }
               />

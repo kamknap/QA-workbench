@@ -114,15 +114,6 @@ export const llmUsageSchema = z.object({
 })
 export type LlmUsage = z.infer<typeof llmUsageSchema>
 
-export const TECHNIQUE_LABELS: Record<Technique, string> = {
-  equivalence_partitioning: "Equivalence partitioning",
-  boundary_value_analysis: "Boundary value analysis",
-  decision_table: "Decision table",
-  state_transition: "State transition",
-  error_guessing: "Error guessing",
-  other: "Other",
-}
-
 export const TECHNIQUE_SHORT: Record<Technique, string> = {
   equivalence_partitioning: "EP",
   boundary_value_analysis: "BVA",

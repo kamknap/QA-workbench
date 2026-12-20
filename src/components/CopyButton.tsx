@@ -1,3 +1,4 @@
+import { useI18n } from "@/app/providers/language"
 import { Check, Copy } from "lucide-react"
 import { useState, type ComponentProps } from "react"
 import { toast } from "sonner"
@@ -9,6 +10,7 @@ export function CopyButton({
   ...props
 }: { getText: () => string; label: string } & Omit<ComponentProps<typeof Button>, "onClick">) {
   const [done, setDone] = useState(false)
+  const { t } = useI18n()
   return (
     <Button
       variant="outline"
@@ -17,10 +19,10 @@ export function CopyButton({
         try {
           await navigator.clipboard.writeText(getText())
           setDone(true)
-          toast.success("Copied to clipboard")
+          toast.success(t("copy.done"))
           setTimeout(() => setDone(false), 1500)
         } catch {
-          toast.error("Clipboard is not available in this browser")
+          toast.error(t("copy.unavailable"))
         }
       }}
       {...props}

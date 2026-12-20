@@ -11,11 +11,27 @@ import {
   Settings,
   Stethoscope,
   Target,
+  TestTubes,
   Webhook,
 } from "lucide-react"
 
+export type NavLabelKey =
+  | "nav.project"
+  | "nav.bugReport"
+  | "nav.requirements"
+  | "nav.scenarios"
+  | "nav.testCases"
+  | "nav.coverage"
+  | "nav.review"
+  | "nav.code"
+  | "nav.debug"
+  | "nav.api"
+  | "nav.testData"
+  | "nav.regression"
+  | "nav.settings"
+
 export interface NavItem {
-  label: string
+  labelKey: NavLabelKey
   to: string
   icon: LucideIcon
   /** Stage in which the module is built; items above the prototype scope are disabled. */
@@ -25,37 +41,43 @@ export interface NavItem {
 }
 
 export const projectNavItem = (projectId: string | undefined): NavItem => ({
-  label: "Project context",
+  labelKey: "nav.project",
   to: projectId ? `/projects/${projectId}` : "/projects",
   icon: FolderKanban,
   testId: "nav-project",
 })
 
 export const moduleNav: NavItem[] = [
-  { label: "Bug Report", to: "/bug-report", icon: Bug, testId: "nav-bug-report" },
-  { label: "Requirements", to: "/requirements", icon: ClipboardList, testId: "nav-requirements" },
-  { label: "Scenarios", to: "/scenarios", icon: ListChecks, testId: "nav-scenarios" },
-  { label: "Coverage", to: "/coverage", icon: Grid3x3, testId: "nav-coverage" },
+  { labelKey: "nav.bugReport", to: "/bug-report", icon: Bug, testId: "nav-bug-report" },
   {
-    label: "Requirement Review",
+    labelKey: "nav.requirements",
+    to: "/requirements",
+    icon: ClipboardList,
+    testId: "nav-requirements",
+  },
+  { labelKey: "nav.scenarios", to: "/scenarios", icon: ListChecks, testId: "nav-scenarios" },
+  { labelKey: "nav.testCases", to: "/test-cases", icon: TestTubes, testId: "nav-test-cases" },
+  { labelKey: "nav.coverage", to: "/coverage", icon: Grid3x3, testId: "nav-coverage" },
+  {
+    labelKey: "nav.review",
     to: "/review",
     icon: FileSearch,
     stage: 3,
     disabled: true,
     testId: "nav-review",
   },
-  { label: "Test Code", to: "/code", icon: Code2, stage: 4, disabled: true, testId: "nav-code" },
+  { labelKey: "nav.code", to: "/code", icon: Code2, stage: 4, disabled: true, testId: "nav-code" },
   {
-    label: "Debug",
+    labelKey: "nav.debug",
     to: "/debug",
     icon: Stethoscope,
     stage: 4,
     disabled: true,
     testId: "nav-debug",
   },
-  { label: "API", to: "/api", icon: Webhook, stage: 5, disabled: true, testId: "nav-api" },
+  { labelKey: "nav.api", to: "/api", icon: Webhook, stage: 5, disabled: true, testId: "nav-api" },
   {
-    label: "Test Data",
+    labelKey: "nav.testData",
     to: "/test-data",
     icon: Database,
     stage: 5,
@@ -63,7 +85,7 @@ export const moduleNav: NavItem[] = [
     testId: "nav-test-data",
   },
   {
-    label: "Regression",
+    labelKey: "nav.regression",
     to: "/regression",
     icon: Target,
     stage: 5,
@@ -73,7 +95,7 @@ export const moduleNav: NavItem[] = [
 ]
 
 export const settingsNavItem: NavItem = {
-  label: "Settings",
+  labelKey: "nav.settings",
   to: "/settings",
   icon: Settings,
   testId: "nav-settings",

@@ -1,3 +1,4 @@
+import { useI18n } from "@/app/providers/language"
 import type { Priority, Severity, TestStatus, TestType } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 
@@ -12,7 +13,8 @@ const chip =
   "inline-flex items-center rounded-md border px-1.5 py-px text-[11px] font-medium capitalize whitespace-nowrap"
 
 export function SeverityBadge({ value }: { value: Severity }) {
-  return <span className={cn(chip, sevClass[value])}>{value}</span>
+  const { t } = useI18n()
+  return <span className={cn(chip, sevClass[value])}>{t(`severity.${value}`)}</span>
 }
 
 const prioArrow: Record<Priority, string> = {
@@ -24,12 +26,13 @@ const prioArrow: Record<Priority, string> = {
 }
 
 export function PriorityBadge({ value }: { value: Priority }) {
+  const { t } = useI18n()
   return (
     <span className={cn(chip, "border-border text-muted-foreground")}>
       <span className="mr-1 font-mono" aria-hidden>
         {prioArrow[value]}
       </span>
-      {value}
+      {t(`priority.${value}`)}
     </span>
   )
 }
@@ -41,10 +44,12 @@ const typeClass: Record<TestType, string> = {
 }
 
 export function TypeBadge({ value }: { value: TestType }) {
-  return <span className={cn(chip, typeClass[value])}>{value}</span>
+  const { t } = useI18n()
+  return <span className={cn(chip, typeClass[value])}>{t(`type.${value}`)}</span>
 }
 
 export function StatusBadge({ value }: { value: TestStatus }) {
+  const { t } = useI18n()
   return (
     <span
       className={cn(
@@ -54,11 +59,15 @@ export function StatusBadge({ value }: { value: TestStatus }) {
           : "border-border text-muted-foreground",
       )}
     >
-      {value}
+      {t(`status.${value}`)}
     </span>
   )
 }
 
 export function KeyChip({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono text-[11px] font-medium text-muted-foreground">{children}</span>
+  return (
+    <span className="shrink-0 font-mono text-[11px] whitespace-nowrap font-medium text-muted-foreground">
+      {children}
+    </span>
+  )
 }

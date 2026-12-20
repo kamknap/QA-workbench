@@ -25,3 +25,12 @@ describe("bugReportToPlainText", () => {
     expect(txt).toContain("Severity: Major, Priority: High")
   })
 })
+
+describe("Polish export", () => {
+  it("uses Polish headings and values", () => {
+    const md = bugReportToJiraMarkdown(mockPolishedDraft, "pl")
+    expect(md).toContain("*Kroki do odtworzenia*")
+    expect(md).toContain("*Ważność:* Poważny | *Priorytet:* Wysoki")
+    expect(bugReportToPlainText(mockPolishedDraft, "pl")).toContain("Oczekiwany: ")
+  })
+})

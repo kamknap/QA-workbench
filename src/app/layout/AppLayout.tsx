@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useI18n } from "@/app/providers/language"
 import { Navigate, Outlet, useLocation } from "react-router"
 import { ActiveProjectProvider } from "@/app/providers/active-project"
 import { useSession } from "@/app/providers/session"
@@ -10,6 +11,7 @@ export function AppLayout() {
   const { session } = useSession()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
+  const { t } = useI18n()
 
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
 
@@ -23,8 +25,8 @@ export function AppLayout() {
         </aside>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetContent side="left" className="w-72 bg-sidebar p-0" data-testid="nav-drawer">
-            <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <SheetDescription className="sr-only">Project switcher and modules</SheetDescription>
+            <SheetTitle className="sr-only">{t("nav.drawer")}</SheetTitle>
+            <SheetDescription className="sr-only">{t("nav.drawerHint")}</SheetDescription>
             <SidebarNav onNavigate={() => setMenuOpen(false)} />
           </SheetContent>
         </Sheet>

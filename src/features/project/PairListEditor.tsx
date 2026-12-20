@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
@@ -24,6 +25,7 @@ export function PairListEditor<K extends string, V extends string>({
   addLabel,
   onChange,
 }: Props<K, V>) {
+  const { t } = useI18n()
   const update = (i: number, field: K | V, value: string) =>
     onChange(items.map((it, j) => (j === i ? { ...it, [field]: value } : it)))
 
@@ -57,7 +59,10 @@ export function PairListEditor<K extends string, V extends string>({
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`Remove ${keyLabel.toLowerCase()} ${it[keyField] || i + 1}`}
+              aria-label={t("pair.remove", {
+                label: keyLabel.toLowerCase(),
+                name: it[keyField] || i + 1,
+              })}
               onClick={() => onChange(items.filter((_, j) => j !== i))}
               className="row-span-2 self-center text-muted-foreground hover:text-destructive sm:row-span-1"
             >

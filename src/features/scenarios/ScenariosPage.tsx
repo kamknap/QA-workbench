@@ -3,7 +3,7 @@ import { useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
-import { useOutputLanguage } from "@/app/providers/language"
+import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
@@ -20,7 +20,7 @@ import { CopyButton } from "@/components/CopyButton"
 import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
 import { useRequirements, useSaveTestCases, useTestCases } from "@/lib/queries"
 import { nextTestCaseKey } from "@/lib/requirement-key"
-import { TECHNIQUE_LABELS, techniqueSchema, type Technique, type TestCase } from "@/lib/schemas"
+import { techniqueSchema, type Technique, type TestCase } from "@/lib/schemas"
 import { mockScenarioInput } from "@/mocks/test-cases"
 import { FieldRules, type FieldRule } from "./FieldRules"
 import { ScenarioCard, type Decision } from "./ScenarioCard"
@@ -30,6 +30,7 @@ type Depth = "smoke" | "standard" | "thorough"
 export function ScenariosPage() {
   const { project } = useActiveProject()
   const { lang } = useOutputLanguage()
+  const { t, tp } = useI18n()
   const { data: requirements = [] } = useRequirements(project?.id ?? "")
   // "Generate scenarios" on a requirement opens this page with ?requirement=<id>.
   const [params] = useSearchParams()
@@ -100,8 +101,8 @@ export function ScenariosPage() {
       accepted.map((c) => ({ ...c, status: "approved" as const })),
       {
         onSuccess: (n) => {
-          toast.success(`${n} test cases saved`, {
-            action: { label: "Open coverage", onClick: () => navigate("/coverage") },
+          toast.success(tp("sc.saved", n), {
+            action: { label: t("sc.openCoverage"), onClick: () => navigate("/coverage") },
           })
           gen.reset()
           setDecisions({})
@@ -111,38 +112,35 @@ export function ScenariosPage() {
 
   return (
     <div className="grid gap-4">
-      <PageHeader
-        title="Test Scenario Generator"
-        description="Generate test cases with ISTQB techniques, then review them one by one."
-      />
+      <PageHeader title={t("sc.title")} description={t("sc.description")} />
       <ModuleLayout
         input={
           <Panel
-            title="Input"
+            title={t("sc.input")}
             gutter={<RunMarker running={gen.state.status === "loading"} runs={gen.runs} />}
           >
             <div className="grid gap-4">
               <ConfidentialNotice />
               <Tabs value={source} onValueChange={(v) => setSource(v as "text" | "saved")}>
                 <TabsList className="w-full">
-                  <TabsTrigger value="text">Paste text</TabsTrigger>
-                  <TabsTrigger value="saved">Saved requirements</TabsTrigger>
+                  <TabsTrigger value="text">{t("sc.pasteText")}</TabsTrigger>
+                  <TabsTrigger value="saved">{t("sc.savedReqs")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="text" className="mt-2">
                   <Label htmlFor="story" className="sr-only">
-                    User story or requirement
+                    {t("sc.storyLabel")}
                   </Label>
                   <Textarea
                     id="story"
                     rows={5}
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder="As a … I want … so that …"
+                    placeholder={t("sc.storyPlaceholder")}
                     data-testid="story-input"
                   />
                 </TabsContent>
                 <TabsContent value="saved" className="mt-2">
-                  <ul className="grid gap-1 rounded-md border p-1" aria-label="Saved requirements">
+                  <ul className="grid gap-1 rounded-md border p-1" aria-label={t("sc.savedReqs")}>
                     {requirements.map((r) => (
                       <li key={r.id}>
                         <label className="flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-muted">
@@ -171,19 +169,24 @@ export function ScenariosPage() {
               </Tabs>
 
               <fieldset>
-                <legend className="mb-2 text-sm font-medium">Techniques</legend>
+                <legend className="mb-2 text-sm font-medium">{t("sc.techniques")}</legend>
                 <div className="grid gap-1.5 sm:grid-cols-2" data-testid="techniques">
                   {techniqueSchema.options
-                    .filter((t) => t !== "other")
-                    .map((t) => (
-                      <label key={t} className="flex cursor-pointer items-center gap-2 text-[13px]">
+                    .filter((tech) => tech !== "other")
+                    .map((tech) => (
+                      <label
+                        key={tech}
+                        className="flex cursor-pointer items-center gap-2 text-[13px]"
+                      >
                         <Checkbox
-                          checked={techniques.includes(t)}
+                          checked={techniques.includes(tech)}
                           onCheckedChange={(v) =>
-                            setTechniques((ts) => (v ? [...ts, t] : ts.filter((x) => x !== t)))
+                            setTechniques((ts) =>
+                              v ? [...ts, tech] : ts.filter((x) => x !== tech),
+                            )
                           }
                         />
-                        {TECHNIQUE_LABELS[t]}
+                        {t(`technique.${tech}`)}
                       </label>
                     ))}
                 </div>
@@ -191,7 +194,7 @@ export function ScenariosPage() {
 
               <div className="grid gap-1.5">
                 <span id="depth-label" className="text-sm font-medium">
-                  Depth
+                  {t("sc.depth")}
                 </span>
                 <ToggleGroup
                   type="single"
@@ -203,38 +206,39 @@ export function ScenariosPage() {
                   data-testid="depth"
                 >
                   <ToggleGroupItem value="smoke" className="flex-1">
-                    Smoke
+                    {t("sc.depth.smoke")}
                   </ToggleGroupItem>
                   <ToggleGroupItem value="standard" className="flex-1">
-                    Standard
+                    {t("sc.depth.standard")}
                   </ToggleGroupItem>
                   <ToggleGroupItem value="thorough" className="flex-1">
-                    Thorough
+                    {t("sc.depth.thorough")}
                   </ToggleGroupItem>
                 </ToggleGroup>
               </div>
 
               <fieldset>
                 <legend className="mb-2 text-sm font-medium">
-                  Field rules <span className="font-normal text-muted-foreground">(optional)</span>
+                  {t("sc.fieldRules")}{" "}
+                  <span className="font-normal text-muted-foreground">{t("sc.optional")}</span>
                 </legend>
                 <FieldRules rules={rules} onChange={setRules} />
               </fieldset>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] text-muted-foreground">
-                  Output language: <span className="font-mono uppercase">{lang}</span>
+                  {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={addManualCase} data-testid="add-manual-case">
-                    <PenLine /> Add manually
+                    <PenLine /> {t("sc.addManually")}
                   </Button>
                   <AiActionButton
                     onClick={generate}
                     disabled={!canGenerate || gen.state.status === "loading"}
                     data-testid="generate"
                   >
-                    Generate
+                    {t("br.generate")}
                   </AiActionButton>
                 </div>
               </div>
@@ -246,38 +250,40 @@ export function ScenariosPage() {
             {gen.state.status === "idle" && (
               <EmptyState
                 icon={<ListChecks />}
-                title="No scenarios yet"
+                title={t("sc.emptyTitle")}
                 data-testid="scenarios-empty"
               >
-                Describe the feature, pick techniques and press Generate, or add cases manually.
-                Saved cases appear in{" "}
+                {t("sc.emptyBody")}{" "}
                 <Link to="/coverage" className="text-primary underline-offset-2 hover:underline">
-                  Coverage
+                  {t("nav.coverage")}
                 </Link>
                 .
               </EmptyState>
             )}
             {gen.state.status === "loading" && (
-              <GeneratingState label="Generating test cases…" onCancel={gen.cancel} />
+              <GeneratingState label={t("sc.generating")} onCancel={gen.cancel} />
             )}
             {gen.state.status === "error" && (
-              <GenerateError message={gen.state.message} onRetry={generate} />
+              <GenerateError message={gen.state.message} code={gen.state.code} onRetry={generate} />
             )}
             {cases.length > 0 && (
               <div className="grid gap-3" data-testid="scenario-review">
                 <div className="sticky top-12 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background/95 px-3 py-2 backdrop-blur">
                   <p className="text-[13px]" aria-live="polite" data-testid="review-summary">
-                    <span className="font-medium">{cases.length} cases</span>
+                    <span className="font-medium">{tp("sc.cases", cases.length)}</span>
                     <span className="text-muted-foreground">
-                      {" "}
-                      · {accepted.length} accepted · {pending.length} to review
+                      {", "}
+                      {t("sc.reviewCounts", {
+                        accepted: accepted.length,
+                        pending: pending.length,
+                      })}
                     </span>
                   </p>
                   <div className="flex gap-1.5">
                     <CopyButton
                       label="Jira"
-                      aria-label="Copy accepted test cases as Markdown (Jira)"
-                      getText={() => testCasesToJiraMarkdown(accepted)}
+                      aria-label={t("sc.copyAccepted")}
+                      getText={() => testCasesToJiraMarkdown(accepted, lang)}
                       disabled={accepted.length === 0}
                       data-testid="copy-cases-jira"
                     />
@@ -293,7 +299,7 @@ export function ScenariosPage() {
                       }
                       data-testid="approve-all"
                     >
-                      <CheckCheck /> Approve all
+                      <CheckCheck /> {t("sc.approveAll")}
                     </Button>
                     <Button
                       size="sm"
@@ -301,7 +307,7 @@ export function ScenariosPage() {
                       onClick={saveAccepted}
                       data-testid="save-test-cases"
                     >
-                      <Save /> Save {accepted.length || ""}
+                      <Save /> {t("sc.save")} {accepted.length || ""}
                     </Button>
                   </div>
                 </div>

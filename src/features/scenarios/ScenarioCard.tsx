@@ -1,9 +1,10 @@
 import { Check, ChevronDown, Pencil, Plus, Undo2, X } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { useState } from "react"
 import { KeyChip, PriorityBadge, TypeBadge } from "@/components/StatusBadges"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { TECHNIQUE_LABELS, TECHNIQUE_SHORT, type TestCase } from "@/lib/schemas"
+import { TECHNIQUE_SHORT, type TestCase } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 
 export type Decision = "pending" | "accepted" | "discarded"
@@ -23,6 +24,7 @@ export function ScenarioCard({
 }) {
   const [open, setOpen] = useState(startEditing)
   const [editing, setEditing] = useState(startEditing)
+  const { t } = useI18n()
   const setStep = (i: number, field: "action" | "data" | "expected", v: string) =>
     onChange({ ...tc, steps: tc.steps.map((x, j) => (j === i ? { ...x, [field]: v } : x)) })
   const discarded = decision === "discarded"
@@ -42,7 +44,7 @@ export function ScenarioCard({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={open ? "Hide steps" : "Show steps"}
+          aria-label={open ? t("card.hideSteps") : t("card.showSteps")}
           className="mt-0.5 rounded p-0.5 text-muted-foreground hover:bg-muted"
         >
           <ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} />
@@ -52,7 +54,7 @@ export function ScenarioCard({
             <KeyChip>{tc.key}</KeyChip>
             {editing ? (
               <Input
-                aria-label="Test case title"
+                aria-label={t("card.titleLabel")}
                 value={tc.title}
                 onChange={(e) => onChange({ ...tc, title: e.target.value })}
                 className="h-7 flex-1"
@@ -65,7 +67,7 @@ export function ScenarioCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <TypeBadge value={tc.type} />
             <span
-              title={TECHNIQUE_LABELS[tc.technique]}
+              title={t(`technique.${tc.technique}`)}
               className="rounded-md bg-accent px-1.5 py-px font-mono text-[11px] font-medium text-accent-foreground"
             >
               {TECHNIQUE_SHORT[tc.technique]}
@@ -90,7 +92,7 @@ export function ScenarioCard({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Accept ${tc.key}`}
+                aria-label={t("card.accept", { key: tc.key })}
                 onClick={() => onDecide("accepted")}
                 className="text-ok hover:text-ok"
                 data-testid="accept"
@@ -100,7 +102,7 @@ export function ScenarioCard({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Edit ${tc.key}`}
+                aria-label={t("card.edit", { key: tc.key })}
                 aria-pressed={editing}
                 onClick={() => {
                   setEditing((e) => !e)
@@ -113,7 +115,7 @@ export function ScenarioCard({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={`Discard ${tc.key}`}
+                aria-label={t("card.discard", { key: tc.key })}
                 onClick={() => onDecide("discarded")}
                 className="text-muted-foreground hover:text-destructive"
                 data-testid="discard"
@@ -126,10 +128,10 @@ export function ScenarioCard({
               variant="ghost"
               size="sm"
               onClick={() => onDecide("pending")}
-              aria-label={`Undo decision for ${tc.key}`}
+              aria-label={t("card.undo", { key: tc.key })}
               data-testid="undo"
             >
-              <Undo2 /> {decision === "accepted" ? "Accepted" : "Discarded"}
+              <Undo2 /> {decision === "accepted" ? t("card.accepted") : t("card.discarded")}
             </Button>
           )}
         </div>
@@ -138,8 +140,8 @@ export function ScenarioCard({
         <div className="border-t px-3 py-2.5 text-[13px]">
           {editing ? (
             <Input
-              aria-label="Preconditions"
-              placeholder="Preconditions"
+              aria-label={t("tc.preconditions")}
+              placeholder={t("tc.preconditions")}
               value={tc.preconditions}
               onChange={(e) => onChange({ ...tc, preconditions: e.target.value })}
               className="mb-2 h-7"
@@ -147,7 +149,7 @@ export function ScenarioCard({
           ) : (
             tc.preconditions && (
               <p className="mb-2">
-                <span className="text-muted-foreground">Preconditions: </span>
+                <span className="text-muted-foreground">{t("tc.preconditions")}: </span>
                 {tc.preconditions}
               </p>
             )
@@ -155,9 +157,9 @@ export function ScenarioCard({
           <ol className="grid gap-2 sm:gap-0">
             <li className="hidden grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)] gap-2 pb-1 text-[12px] font-medium text-muted-foreground sm:grid">
               <span>#</span>
-              <span>Action</span>
-              <span>Data</span>
-              <span>Expected</span>
+              <span>{t("tc.action")}</span>
+              <span>{t("tc.data")}</span>
+              <span>{t("tc.expected")}</span>
             </li>
             {tc.steps.map((s, i) => (
               <li
@@ -171,9 +173,21 @@ export function ScenarioCard({
                   (["action", "data", "expected"] as const).map((field) => (
                     <Input
                       key={field}
-                      aria-label={`${field === "data" ? "Test data" : field === "action" ? "Action" : "Expected result"}, step ${i + 1}`}
+                      aria-label={t("tc.stepField", {
+                        field:
+                          field === "data"
+                            ? t("tc.testData")
+                            : field === "action"
+                              ? t("tc.action")
+                              : t("tc.expectedResult"),
+                        n: i + 1,
+                      })}
                       placeholder={
-                        field === "data" ? "Data" : field === "action" ? "Action" : "Expected"
+                        field === "data"
+                          ? t("tc.data")
+                          : field === "action"
+                            ? t("tc.action")
+                            : t("tc.expected")
                       }
                       value={s[field]}
                       onChange={(e) => setStep(i, field, e.target.value)}
@@ -201,7 +215,7 @@ export function ScenarioCard({
                 onChange({ ...tc, steps: [...tc.steps, { action: "", data: "", expected: "" }] })
               }
             >
-              <Plus /> Add step
+              <Plus /> {t("br.addStep")}
             </Button>
           )}
         </div>
