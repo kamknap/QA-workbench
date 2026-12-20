@@ -6,6 +6,6 @@ dist
 .env.*
 !.env.example
 .DS_Store
-coverage
+/coverage
 __pycache__
 .pytest_cache
