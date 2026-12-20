@@ -1,0 +1,40 @@
+{
+  "en": {
+    "title": "Discount code is removed from the cart after changing item quantity",
+    "steps": [
+      "Sign in as a Customer on STAGE.",
+      "Add any product to the cart.",
+      "Open the cart and apply discount code SAVE10.",
+      "Change the quantity of the product from 1 to 3."
+    ],
+    "expected": "The SAVE10 discount stays applied and is recalculated for the new subtotal (10% of 3 items).",
+    "actual": "The discount line disappears and the total shows the full price. Refreshing the page does not restore the discount.",
+    "environment": "STAGE · https://stage.shopflow.test · Chrome",
+    "severity": "major",
+    "priority": "high",
+    "notesForReporter": [
+      "Add the exact Chrome version and OS.",
+      "Does it also happen when the quantity is decreased, or only increased?",
+      "Attach a screenshot or HAR of the cart request after the quantity change."
+    ]
+  },
+  "pl": {
+    "title": "Kod rabatowy znika z koszyka po zmianie ilości produktu",
+    "steps": [
+      "Zaloguj się jako Customer na środowisku STAGE.",
+      "Dodaj dowolny produkt do koszyka.",
+      "Otwórz koszyk i zastosuj kod rabatowy SAVE10.",
+      "Zmień ilość produktu z 1 na 3."
+    ],
+    "expected": "Rabat SAVE10 pozostaje zastosowany i jest przeliczony dla nowej sumy częściowej (10% z 3 sztuk).",
+    "actual": "Pozycja rabatu znika, a suma pokazuje pełną cenę. Odświeżenie strony nie przywraca rabatu.",
+    "environment": "STAGE · https://stage.shopflow.test · Chrome",
+    "severity": "major",
+    "priority": "high",
+    "notesForReporter": [
+      "Dodaj dokładną wersję Chrome i systemu operacyjnego.",
+      "Czy błąd występuje też przy zmniejszaniu ilości, czy tylko przy zwiększaniu?",
+      "Dołącz zrzut ekranu albo HAR żądania koszyka po zmianie ilości."
+    ]
+  }
+}

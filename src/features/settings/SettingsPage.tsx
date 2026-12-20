@@ -1,20 +1,25 @@
 import { CheckCircle2, FlaskConical, Loader2, LogOut, PlugZap, XCircle } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
-import { useI18n, type OutputSetting } from "@/app/providers/language"
+import { useI18n, useOutputLanguage, type OutputSetting } from "@/app/providers/language"
 import { LanguageToggle } from "@/components/LanguageToggle"
 import { useSession } from "@/app/providers/session"
 import { useTheme, type Theme } from "@/app/providers/theme"
 import { PageHeader, Panel } from "@/components/ModuleLayout"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { api } from "@/lib/prototype-api"
+import { callLlm, LlmError } from "@/lib/llm"
+import { qk } from "@/lib/queries"
+import { useQueryClient } from "@tanstack/react-query"
+import { LLM_LIMITS } from "@shared/limits.ts"
 import { useUsage } from "@/lib/queries"
 import { MINUTE_MS } from "@shared/limits.ts"
 import { cn } from "@/lib/utils"
 
 type Conn =
-  { status: "idle" | "testing" } | { status: "ok"; latencyMs: number } | { status: "error" }
+  | { status: "idle" | "testing" }
+  | { status: "ok"; latencyMs: number; model: string; mock: boolean }
+  | { status: "error"; code: string; message: string }
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const pct = Math.min(100, Math.round((used / limit) * 100))
@@ -53,11 +58,32 @@ export function SettingsPage() {
   const [conn, setConn] = useState<Conn>({ status: "idle" })
   const navigate = useNavigate()
 
+  const qc = useQueryClient()
+  const { lang } = useOutputLanguage()
+
+  /** Calls the cheap system.ping task through the real function (SPEC 4.5). */
   const test = async () => {
     setConn({ status: "testing" })
-    const r = await api.testConnection()
-    setConn(r.ok ? { status: "ok", latencyMs: r.latencyMs } : { status: "error" })
+    const started = performance.now()
+    try {
+      const r = await callLlm("system.ping", null, {}, lang)
+      setConn({
+        status: "ok",
+        latencyMs: Math.round(performance.now() - started),
+        model: r.usage.model,
+        mock: r.usage.mock,
+      })
+    } catch (e) {
+      setConn({
+        status: "error",
+        code: e instanceof LlmError ? e.code : "network",
+        message: e instanceof Error ? e.message : String(e),
+      })
+    } finally {
+      void qc.invalidateQueries({ queryKey: qk.usage })
+    }
   }
+  const mock = conn.status === "ok" ? conn.mock : null
 
   const calls = usage?.calls ?? []
   const now = usage ? usageUpdatedAt : 0
@@ -72,17 +98,29 @@ export function SettingsPage() {
           <div className="grid gap-3">
             <div className="flex items-center justify-between gap-3 rounded-md border border-dashed px-3 py-2">
               <span className="flex items-center gap-2 text-[13px]">
-                <FlaskConical className="size-4 text-warn" aria-hidden />
+                <FlaskConical
+                  className={cn("size-4", mock ? "text-warn" : "text-muted-foreground")}
+                  aria-hidden
+                />
                 {t("settings.mockMode")}
               </span>
               <span
-                className="rounded-md bg-warn/15 px-1.5 py-px font-mono text-[11px] font-medium text-warn"
+                className={cn(
+                  "rounded-md px-1.5 py-px font-mono text-[11px] font-medium",
+                  mock ? "bg-warn/15 text-warn" : "bg-muted text-muted-foreground",
+                )}
                 data-testid="mock-mode"
               >
-                {t("settings.on")}
+                {mock === null ? "?" : mock ? t("settings.on") : t("settings.mockOff")}
               </span>
             </div>
-            <p className="text-[13px] text-muted-foreground">{t("settings.mockBody")}</p>
+            <p className="text-[13px] text-muted-foreground">
+              {mock === null
+                ? t("settings.mockUnknown")
+                : mock
+                  ? t("settings.mockBody")
+                  : `${t("settings.model")}: ${conn.status === "ok" ? conn.model : ""}`}
+            </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="outline"
@@ -98,12 +136,13 @@ export function SettingsPage() {
                 {conn.status === "ok" && (
                   <span className="flex items-center gap-1.5 text-ok">
                     <CheckCircle2 className="size-4" aria-hidden />{" "}
-                    {t("settings.connected", { ms: conn.latencyMs })}
+                    {t("settings.connected", { ms: conn.latencyMs, model: conn.model })}
                   </span>
                 )}
                 {conn.status === "error" && (
                   <span className="flex items-center gap-1.5 text-destructive">
-                    <XCircle className="size-4" aria-hidden /> {t("settings.noResponse")}
+                    <XCircle className="size-4 shrink-0" aria-hidden />
+                    {conn.code === "network" ? t("settings.noResponse") : conn.message}
                   </span>
                 )}
               </span>
@@ -125,7 +164,8 @@ export function SettingsPage() {
                 limit={usage.limits.perMinute}
               />
               <p className="text-[12px] text-muted-foreground">
-                {t("settings.tokensNote", { tokens: tokens.toLocaleString(locale) })}
+                {t("settings.tokensNote", { tokens: tokens.toLocaleString(locale) })}{" "}
+                {t("settings.limitsNote", { ...LLM_LIMITS })}
               </p>
             </div>
           ) : (

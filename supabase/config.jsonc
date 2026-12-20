@@ -450,6 +450,13 @@
     }
   },
 
+  // The llm function only serves signed-in users; the gateway checks the JWT first.
+  "functions": {
+    "llm": {
+      "verify_jwt": true
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

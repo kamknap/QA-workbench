@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react"
+import { LLM_LIMITS } from "@shared/limits.ts"
 import { useI18n } from "@/app/providers/language"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -30,6 +31,18 @@ export function GeneratingState({ label, onCancel }: { label: string; onCancel: 
   )
 }
 
+/** Error codes with their own explanation; anything else shows the server message. */
+const KNOWN = [
+  "invalid_model_output",
+  "rate_limited",
+  "local_limit",
+  "confidential_project",
+  "forbidden",
+  "unauthorized",
+  "not_configured",
+  "network",
+] as const
+
 export function GenerateError({
   message,
   code,
@@ -40,7 +53,7 @@ export function GenerateError({
   onRetry: () => void
 }) {
   const { t } = useI18n()
-  const known = code === "invalid_model_output" || code === "rate_limited" ? code : null
+  const known = KNOWN.find((k) => k === code) ?? null
   return (
     <div
       role="alert"
@@ -50,7 +63,9 @@ export function GenerateError({
       <p className="font-medium text-destructive">
         {known ? t(`errors.${known}.title`) : t("gen.failed")}
       </p>
-      <p className="text-[13px] text-muted-foreground">{known ? t(`errors.${known}`) : message}</p>
+      <p className="text-[13px] text-muted-foreground">
+        {known ? t(`errors.${known}`, { ...LLM_LIMITS }) : message}
+      </p>
       <div>
         <Button variant="outline" size="sm" onClick={onRetry} data-testid="retry-generate">
           {t("gen.tryAgain")}

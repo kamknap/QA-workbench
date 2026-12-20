@@ -1,0 +1,10 @@
+import type { TaskName } from "../../_shared/tasks.ts"
+import { bugReportPolish } from "./bug-report-polish.ts"
+import { systemPing } from "./system-ping.ts"
+import type { TaskDefinition } from "./types.ts"
+
+/** Server-side task registry: the only tasks the function accepts (SPEC 2.1 step 2). */
+export const tasks: { [T in TaskName]: TaskDefinition<T> } = {
+  "system.ping": systemPing,
+  "bug_report.polish": bugReportPolish,
+}

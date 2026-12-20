@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/prototype-api"
+import { callLlm } from "@/lib/llm"
 import { useAssets, useSaveBugReport } from "@/lib/queries"
 import type { BugReport, BugReportDraft } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
@@ -28,6 +28,12 @@ import { BugReportHistory } from "./BugReportHistory"
 
 const NO_ENV = "__none"
 
+/** "Name · details" of the picked environment or device, empty when none is picked. */
+const describe = (items: { name: string; details: string }[], picked: string) => {
+  const it = items.find((i) => i.name === picked)
+  return it ? `${it.name} · ${it.details}` : ""
+}
+
 export function BugReportPage() {
   const { project, isLoading } = useActiveProject()
   const { lang } = useOutputLanguage()
@@ -35,9 +41,23 @@ export function BugReportPage() {
   const [notes, setNotes] = useState("")
   const [env, setEnv] = useState<string>(NO_ENV)
   const [device, setDevice] = useState<string>(NO_ENV)
-  const [selected, setSelected] = useState<string[]>(["a-3"])
-  const gen = useGenerate((raw: string, outputLanguage: "en" | "pl", signal: AbortSignal) =>
-    api.polishBugReport(raw, outputLanguage, signal),
+  const [selected, setSelected] = useState<string[]>([])
+  const gen = useGenerate(
+    async (raw: string, outputLanguage: "en" | "pl", signal: AbortSignal) =>
+      (
+        await callLlm(
+          "bug_report.polish",
+          project!.id,
+          {
+            rawNotes: raw,
+            environment: describe(project!.environments, env),
+            device: describe(project!.devices, device),
+            assetIds: selected,
+          },
+          outputLanguage,
+          signal,
+        )
+      ).data,
   )
   const save = useSaveBugReport(project?.id ?? "")
   const { data: assets = [] } = useAssets(project?.id ?? "")

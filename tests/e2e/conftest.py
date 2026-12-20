@@ -7,6 +7,9 @@ Environment:
   BASE_URL            app under test (default http://127.0.0.1:4173)
   SUPABASE_URL        API of the same Supabase stack (default local stack)
   SUPABASE_ANON_KEY   publishable key of that stack (required)
+  LLM_URL             llm function (default SUPABASE_URL/functions/v1/llm), in mock mode
+  SUPABASE_SECRET_KEY local stack only: lets tests reset the test users' llm_usage rows,
+                      so the 10-per-minute limit does not throttle the suite
   E2E_EMAIL / E2E_PASSWORD               main test user (default: local seed user)
   E2E_OTHER_EMAIL / E2E_OTHER_PASSWORD   second user for RLS checks
   PLAYWRIGHT_CHROMIUM_EXECUTABLE         optional browser binary
@@ -28,6 +31,9 @@ BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:4173").rstrip("/")
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "http://127.0.0.1:54321").rstrip("/")
 SUPABASE_ANON_KEY = os.environ.get("SUPABASE_ANON_KEY", "")
 # Defaults are the local-only seed users (supabase/seed.sql), not real accounts.
+SUPABASE_SECRET_KEY = os.environ.get("SUPABASE_SECRET_KEY", "")
+# The llm function; LLM_URL overrides it when the function runs outside the stack.
+LLM_URL = os.environ.get("LLM_URL", f"{SUPABASE_URL}/functions/v1/llm")
 E2E_EMAIL = os.environ.get("E2E_EMAIL", "e2e@qa-workbench.test")
 E2E_PASSWORD = os.environ.get("E2E_PASSWORD", "e2e-password-1")
 E2E_OTHER_EMAIL = os.environ.get("E2E_OTHER_EMAIL", "other@qa-workbench.test")
@@ -112,3 +118,15 @@ def project(user: SupabaseUser, page: Page) -> Iterator[dict]:
     page.add_init_script("localStorage.setItem('qaw.uiLanguage', 'en')")
     yield created
     user.delete_project(created["id"])
+
+
+@pytest.fixture(autouse=True)
+def fresh_llm_quota(request: pytest.FixtureRequest, api_context: APIRequestContext) -> None:
+    """Clears the test users' usage rows before each test (local stack only)."""
+    if not SUPABASE_SECRET_KEY:
+        return
+    res = api_context.delete(
+        f"{SUPABASE_URL}/rest/v1/llm_usage?owner_id=in.(11111111-1111-4111-8111-111111111111,22222222-2222-4222-8222-222222222222)",
+        headers={"apikey": SUPABASE_SECRET_KEY, "Authorization": f"Bearer {SUPABASE_SECRET_KEY}"},
+    )
+    assert res.ok, res.text()

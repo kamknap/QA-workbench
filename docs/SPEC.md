@@ -51,7 +51,7 @@ Behaviour:
 
 Response: `{ "data": <validated task output>, "usage": { ... } }` or `{ "error": { "code", "message" } }`.
 
-Mock mode: if secret `LLM_MOCK=true` (and in the frontend if `VITE_LLM_MOCK=true`), return fixtures from `supabase/functions/llm/fixtures/<task>.json`. E2E tests use mock mode: deterministic and no quota used.
+Mock mode: if secret `LLM_MOCK=true`, return fixtures from `supabase/functions/llm/fixtures/<task>.json` (keyed by output language); every response carries `usage.mock`, which Settings shows. Test hooks in the user's text: `#fail` returns invalid output, `#ratelimit` behaves like a Gemini 429. E2E tests use mock mode: deterministic and no quota used.
 
 Secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`, optional `LLM_MOCK`.
 
@@ -217,8 +217,8 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] Auth flow, protected routes.
 - [x] Project context CRUD (incl. environments, devices) + screenshot upload.
 - [x] Requirements (5.0): page + compact list in Project context.
-- [ ] Edge Function `llm`: auth + allowlist, task registry, confidential check, Gemini provider, Zod validation, retries, usage logging, limits, mock mode; tasks `system.ping`, `bug_report.polish`.
-- [ ] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
+- [x] Edge Function `llm`: auth + allowlist, task registry, confidential check, Gemini provider, Zod validation, retries, usage logging, limits, mock mode; tasks `system.ping`, `bug_report.polish`.
+- [x] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
 - [ ] Bug Report Polisher module (5.1) with history and manual entry.
 - [ ] Unit tests, E2E tests, CI workflows, README first version.
 
@@ -264,3 +264,7 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-20 · LLM limits use rolling windows (last 60 s, last 24 h), counted from `llm_usage`; Settings shows the same windows. · No extra table and no time-zone question for "today".
 - 2026-12-20 · Screenshots are resized in the browser to 2048 px on the longer edge (WebP, JPEG fallback) and kept under 4 MB; the bucket enforces 4 MB and PNG/JPEG/WebP. · Fits the function's per-image limit and the 1 GB free Storage.
 - 2026-12-20 · `src/lib/api.ts` replaces the Stage 0 mock API with the same signatures; `src/lib/prototype-api.ts` keeps fixtures only for the AI calls (until the `llm` function) and the disabled Stage 2 screens. · Screens did not need to change.
+- 2026-12-20 · The `llm` function calls Gemini through the official `@google/genai` SDK (`responseMimeType: application/json` + `responseJsonSchema` from `z.toJSONSchema`), with SDK retries off and our own backoff. · Google's REST docs for structured output currently show two different request shapes (`generateContent` is labelled legacy next to the Interactions API); the SDK keeps the wire format Google's problem.
+- 2026-12-20 · The function's pipeline lives in `handler.ts` behind small interfaces (auth, RLS data access, provider, clock); `index.ts` only wires Supabase and Gemini. 19 Deno tests cover auth, allowlist, unknown task, confidential, limits, invalid-output retry, 429/503 backoff, images and prompt-injection wrapping. · The pipeline is testable without Supabase or Gemini.
+- 2026-12-20 · No `VITE_LLM_MOCK`: the client learns mock mode from `usage.mock` in the function's answer. Optional `VITE_LLM_URL` points the client at a function running outside Supabase (local development). · One source of truth for mock mode.
+- 2026-12-20 · `deploy-supabase.yml` runs `supabase db push` and `supabase functions deploy llm` on merges to `main` touching `supabase/`, and skips with a notice until the repo secrets exist. `deno.lock` is not committed. · The hosted edge runtime is older than local Deno and may not read a newer lockfile.

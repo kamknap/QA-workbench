@@ -34,23 +34,15 @@ export const projectAssetSchema = z.object({
 })
 export type ProjectAsset = z.infer<typeof projectAssetSchema>
 
-export const severitySchema = z.enum(["critical", "major", "minor", "trivial"])
-export type Severity = z.infer<typeof severitySchema>
-export const prioritySchema = z.enum(["highest", "high", "medium", "low", "lowest"])
-export type Priority = z.infer<typeof prioritySchema>
-
-/** Output of the `bug_report.polish` task (SPEC 5.1). */
-export const bugReportDraftSchema = z.object({
-  title: z.string().min(1).max(120),
-  steps: z.array(z.string().min(1)).min(1),
-  expected: z.string().min(1),
-  actual: z.string().min(1),
-  environment: z.string(),
-  severity: severitySchema,
-  priority: prioritySchema,
-  notesForReporter: z.array(z.string()),
-})
-export type BugReportDraft = z.infer<typeof bugReportDraftSchema>
+export {
+  bugReportDraftSchema,
+  prioritySchema,
+  severitySchema,
+  type BugReportDraft,
+  type Priority,
+  type Severity,
+} from "@shared/tasks.ts"
+import { bugReportDraftSchema, prioritySchema } from "@shared/tasks.ts"
 
 export const bugReportSchema = bugReportDraftSchema.extend({
   id: z.string(),

@@ -1,0 +1,105 @@
+/**
+ * Provider abstraction (SPEC 2.2). Tasks never talk to a model directly; a later
+ * OpenAI-compatible or Anthropic provider only has to implement LLMProvider.
+ */
+import { GoogleGenAI } from "@google/genai"
+
+export type Part = { text: string } | { image: { mimeType: string; base64: string } }
+
+export interface GenerateRequest {
+  system: string
+  parts: Part[]
+  /** JSON Schema of the expected output. */
+  schema: Record<string, unknown>
+  /** Which task and language this is for; real providers ignore it, the mock picks a fixture. */
+  meta: { task: string; outputLanguage: "en" | "pl" }
+  signal?: AbortSignal
+}
+
+export interface GenerateResult {
+  json: unknown
+  usage: { inputTokens: number; outputTokens: number }
+}
+
+export interface LLMProvider {
+  readonly model: string
+  readonly mock: boolean
+  generate(req: GenerateRequest): Promise<GenerateResult>
+}
+
+/** A provider failure with the HTTP status it came with (429 and 503 are retried). */
+export class ProviderError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public retryAfter?: number,
+  ) {
+    super(message)
+  }
+}
+
+/** Output that is not JSON at all; handled like output that fails the schema. */
+export class UnparseableOutputError extends Error {}
+
+export class GeminiProvider implements LLMProvider {
+  readonly mock = false
+  private ai: GoogleGenAI
+
+  constructor(
+    apiKey: string,
+    readonly model: string,
+  ) {
+    // Retries are ours (retry.ts), so the SDK makes exactly one attempt.
+    this.ai = new GoogleGenAI({ apiKey, httpOptions: { retryOptions: { attempts: 1 } } })
+  }
+
+  async generate(req: GenerateRequest): Promise<GenerateResult> {
+    let res
+    try {
+      res = await this.ai.models.generateContent({
+        model: this.model,
+        contents: [
+          {
+            role: "user",
+            parts: req.parts.map((p) =>
+              "text" in p
+                ? { text: p.text }
+                : { inlineData: { mimeType: p.image.mimeType, data: p.image.base64 } }
+            ),
+          },
+        ],
+        config: {
+          systemInstruction: req.system,
+          responseMimeType: "application/json",
+          responseJsonSchema: req.schema,
+          abortSignal: req.signal,
+        },
+      })
+    } catch (e) {
+      const status = typeof (e as { status?: unknown }).status === "number"
+        ? (e as { status: number }).status
+        : 502
+      throw new ProviderError(e instanceof Error ? e.message : String(e), status, retryAfterFrom(e))
+    }
+    const text = res.text ?? ""
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    } catch {
+      throw new UnparseableOutputError(`Model returned non-JSON output (${text.length} chars)`)
+    }
+    return {
+      json,
+      usage: {
+        inputTokens: res.usageMetadata?.promptTokenCount ?? 0,
+        outputTokens: res.usageMetadata?.candidatesTokenCount ?? 0,
+      },
+    }
+  }
+}
+
+/** Gemini puts the retry delay in RetryInfo ("retryDelay": "31s") inside the error message. */
+export function retryAfterFrom(e: unknown): number | undefined {
+  const m = /"retryDelay":\s*"(\d+(?:\.\d+)?)s"/.exec(e instanceof Error ? e.message : String(e))
+  return m ? Math.ceil(Number(m[1])) : undefined
+}

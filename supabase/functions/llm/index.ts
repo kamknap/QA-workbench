@@ -1,0 +1,75 @@
+/**
+ * Edge Function `llm`: the only place that talks to Gemini (CLAUDE.md).
+ * Secrets: GEMINI_API_KEY, GEMINI_MODEL, ALLOWED_EMAILS, optional LLM_MOCK=true.
+ */
+import { createSupabaseContext } from "@supabase/server"
+import { GeminiProvider, type LLMProvider } from "./provider.ts"
+import { MockProvider } from "./mock-provider.ts"
+import { type Deps, handle, type ProjectRow, type UserDb } from "./handler.ts"
+
+const BUCKET = "screenshots"
+
+function makeProvider(): LLMProvider | null {
+  if (Deno.env.get("LLM_MOCK") === "true") return new MockProvider()
+  const key = Deno.env.get("GEMINI_API_KEY")
+  const model = Deno.env.get("GEMINI_MODEL")
+  return key && model ? new GeminiProvider(key, model) : null
+}
+
+const deps: Deps = {
+  provider: makeProvider(),
+  allowedEmails: (Deno.env.get("ALLOWED_EMAILS") ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean),
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+
+  async authenticate(req) {
+    const { data: ctx, error } = await createSupabaseContext(req, { auth: "user" })
+    if (error || !ctx.userClaims) return null
+    const sb = ctx.supabase
+    const db: UserDb = {
+      async getProject(id) {
+        const { data } = await sb
+          .from("projects")
+          .select("id, name, description, platform, glossary, roles, is_confidential")
+          .eq("id", id)
+          .maybeSingle()
+        return (data as ProjectRow | null) ?? null
+      },
+      async assetPaths(projectId, ids) {
+        const { data, error } = await sb
+          .from("project_assets")
+          .select("storage_path")
+          .eq("project_id", projectId)
+          .in("id", ids)
+        if (error) throw error
+        return (data ?? []).map((r: { storage_path: string }) => r.storage_path)
+      },
+      async downloadImage(path) {
+        const { data, error } = await sb.storage.from(BUCKET).download(path)
+        if (error || !data) throw error ?? new Error(`cannot download ${path}`)
+        return {
+          mimeType: data.type || "image/png",
+          bytes: new Uint8Array(await data.arrayBuffer()),
+        }
+      },
+      async countCalls(sinceIso) {
+        const { count, error } = await sb
+          .from("llm_usage")
+          .select("id", { count: "exact", head: true })
+          .gte("created_at", sinceIso)
+        if (error) throw error
+        return count ?? 0
+      },
+      async recordUsage(row) {
+        const { error } = await sb.from("llm_usage").insert(row)
+        if (error) throw error
+      },
+    }
+    return { user: { id: ctx.userClaims.id, email: ctx.userClaims.email ?? "" }, db }
+  },
+}
+
+Deno.serve((req) => handle(req, deps))

@@ -25,6 +25,20 @@ jobs:
       - run: npm run test
       - run: npm run build
 
+  functions:
+    name: Edge Function (deno fmt, lint, check, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: supabase/functions/llm
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno task check
+      - run: deno task test
+
   e2e:
     name: E2E (local Supabase, pytest-playwright)
     runs-on: ubuntu-latest
@@ -45,8 +59,19 @@ jobs:
         run: npx supabase start -x realtime,studio,imgproxy,mailpit,logflare,vector,supavisor,postgres-meta
       - name: Read local keys
         run: |
-          key=$(npx supabase status -o json | jq -r .PUBLISHABLE_KEY)
-          echo "SUPABASE_ANON_KEY=$key" >> "$GITHUB_ENV"
+          status=$(npx supabase status -o json)
+          echo "SUPABASE_ANON_KEY=$(echo "$status" | jq -r .PUBLISHABLE_KEY)" >> "$GITHUB_ENV"
+          # Local stack's well-known dev key; tests use it to reset usage rows between tests.
+          echo "SUPABASE_SECRET_KEY=$(echo "$status" | jq -r .SECRET_KEY)" >> "$GITHUB_ENV"
+      - name: Serve the llm function in mock mode
+        run: |
+          npx supabase functions serve --env-file supabase/functions/e2e.env > /tmp/functions.log 2>&1 &
+          for i in $(seq 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X OPTIONS "$SUPABASE_URL/functions/v1/llm")
+            [ "$code" = "200" ] && exit 0
+            sleep 2
+          done
+          cat /tmp/functions.log && exit 1
       - name: Generated DB types match the migrations
         run: |
           npx supabase gen types typescript --schema public > /tmp/types.ts
@@ -73,6 +98,9 @@ jobs:
           echo "preview server did not start" && exit 1
       - name: Run E2E
         run: pytest --tracing retain-on-failure --output test-results
+      - name: Function logs
+        if: failure()
+        run: cat /tmp/functions.log || true
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
