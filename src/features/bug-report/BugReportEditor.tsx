@@ -1,0 +1,222 @@
+import { AlertTriangle, Plus, Save, X } from "lucide-react"
+import { CopyButton } from "@/components/CopyButton"
+import { Panel } from "@/components/ModuleLayout"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { bugReportToJiraMarkdown, bugReportToPlainText } from "@/lib/format/bug-report"
+import {
+  prioritySchema,
+  severitySchema,
+  type BugReportDraft,
+  type Priority,
+  type Severity,
+} from "@/lib/schemas"
+import { cn } from "@/lib/utils"
+
+const TITLE_MAX = 120
+
+export function BugReportEditor({
+  value,
+  onChange,
+  onSave,
+  saving,
+}: {
+  value: BugReportDraft
+  onChange: (v: BugReportDraft) => void
+  onSave: () => void
+  saving: boolean
+}) {
+  const set = <K extends keyof BugReportDraft>(k: K, v: BugReportDraft[K]) =>
+    onChange({ ...value, [k]: v })
+  const setStep = (i: number, s: string) =>
+    set(
+      "steps",
+      value.steps.map((x, j) => (j === i ? s : x)),
+    )
+
+  return (
+    <div className="grid gap-4" data-testid="bug-report-result">
+      {value.notesForReporter.length > 0 && (
+        <div
+          role="note"
+          className="grid gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2.5"
+          data-testid="notes-for-reporter"
+        >
+          <p className="flex items-center gap-1.5 text-[13px] font-medium">
+            <AlertTriangle className="size-3.5 text-warn" aria-hidden />
+            Missing information: add before filing
+          </p>
+          <ul className="ml-5 list-disc text-[13px] text-muted-foreground">
+            {value.notesForReporter.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <Panel
+        title="Bug report"
+        actions={
+          <>
+            <CopyButton
+              label="Jira"
+              aria-label="Copy as Markdown (Jira)"
+              getText={() => bugReportToJiraMarkdown(value)}
+              data-testid="copy-jira"
+            />
+            <CopyButton
+              label="Text"
+              aria-label="Copy as plain text"
+              getText={() => bugReportToPlainText(value)}
+              data-testid="copy-text"
+            />
+            <Button size="sm" onClick={onSave} disabled={saving} data-testid="save-bug-report">
+              <Save aria-hidden /> Save
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4">
+          <div className="grid gap-1.5">
+            <div className="flex items-baseline justify-between">
+              <Label htmlFor="br-title">Title</Label>
+              <span
+                className={cn(
+                  "font-mono text-[11px] text-muted-foreground",
+                  value.title.length > TITLE_MAX && "text-destructive",
+                )}
+                aria-live="polite"
+              >
+                {value.title.length}/{TITLE_MAX}
+              </span>
+            </div>
+            <Input
+              id="br-title"
+              value={value.title}
+              onChange={(e) => set("title", e.target.value)}
+              aria-invalid={value.title.length > TITLE_MAX}
+              className="font-medium"
+            />
+          </div>
+
+          <fieldset className="grid gap-1.5">
+            <legend className="mb-1.5 text-sm font-medium">Steps to reproduce</legend>
+            <ol className="grid gap-1.5" data-testid="steps-list">
+              {value.steps.map((s, i) => (
+                <li key={i} className="flex items-center gap-1.5">
+                  <span className="w-5 shrink-0 text-right font-mono text-[12px] text-muted-foreground">
+                    {i + 1}.
+                  </span>
+                  <Input
+                    aria-label={`Step ${i + 1}`}
+                    value={s}
+                    onChange={(e) => setStep(i, e.target.value)}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove step ${i + 1}`}
+                    disabled={value.steps.length === 1}
+                    onClick={() =>
+                      set(
+                        "steps",
+                        value.steps.filter((_, j) => j !== i),
+                      )
+                    }
+                    className="text-muted-foreground"
+                  >
+                    <X />
+                  </Button>
+                </li>
+              ))}
+            </ol>
+            <div className="pl-5">
+              <Button variant="ghost" size="sm" onClick={() => set("steps", [...value.steps, ""])}>
+                <Plus aria-hidden /> Add step
+              </Button>
+            </div>
+          </fieldset>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="br-expected">Expected result</Label>
+              <Textarea
+                id="br-expected"
+                rows={3}
+                value={value.expected}
+                onChange={(e) => set("expected", e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="br-actual">Actual result</Label>
+              <Textarea
+                id="br-actual"
+                rows={3}
+                value={value.actual}
+                onChange={(e) => set("actual", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
+            <div className="grid gap-1.5">
+              <Label htmlFor="br-env">Environment</Label>
+              <Input
+                id="br-env"
+                value={value.environment}
+                onChange={(e) => set("environment", e.target.value)}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="br-severity">Severity</Label>
+              <Select value={value.severity} onValueChange={(v) => set("severity", v as Severity)}>
+                <SelectTrigger
+                  id="br-severity"
+                  className="w-full capitalize"
+                  data-testid="severity"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {severitySchema.options.map((s) => (
+                    <SelectItem key={s} value={s} className="capitalize">
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="br-priority">Priority</Label>
+              <Select value={value.priority} onValueChange={(v) => set("priority", v as Priority)}>
+                <SelectTrigger
+                  id="br-priority"
+                  className="w-full capitalize"
+                  data-testid="priority"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {prioritySchema.options.map((s) => (
+                    <SelectItem key={s} value={s} className="capitalize">
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+      </Panel>
+    </div>
+  )
+}

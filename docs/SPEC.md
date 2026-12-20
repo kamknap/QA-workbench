@@ -6,7 +6,7 @@ Owner: Kamil (GitHub: kamknap). Single-user app for now; designed so it can late
 
 - Cut repetitive QA work: bug reports, test scenarios, requirement review, test code, debugging.
 - Practise and demonstrate ISTQB test design techniques and SDET skills (portfolio project: the app itself is covered by automated tests).
-- Zero running cost: Cloudflare Pages, Supabase free plan, Gemini API free tier.
+- Zero running cost: Cloudflare Workers (static assets), Supabase free plan, Gemini API free tier.
 
 ### Non-goals (for now)
 
@@ -16,7 +16,7 @@ Owner: Kamil (GitHub: kamknap). Single-user app for now; designed so it can late
 ## 2. Architecture
 
 ```
-Browser (React SPA on Cloudflare Pages)
+Browser (React SPA on Cloudflare Workers static assets)
   ├── supabase-js ──> Supabase Auth (email login, sign-ups disabled)
   ├── supabase-js ──> Postgres (RLS: owner_id = auth.uid())
   ├── supabase-js ──> Storage bucket "screenshots" (private, path {uid}/{projectId}/...)
@@ -167,8 +167,9 @@ Input: changelog / release notes / change description. Uses project test cases. 
 ## 8. Manual setup (owner)
 
 - [ ] GitHub repo `kamknap/qa-workbench`; Claude GitHub App installed on it.
-- [ ] Cloudflare Pages project connected to the repo (build `npm run build`, output `dist`), env vars `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Preview deployments on for PRs.
-- [ ] Supabase project (free). Auth: disable new sign-ups; create owner user; add Cloudflare Pages production and preview URLs to allowed redirect URLs.
+- [x] Cloudflare Worker `qa-workbench` connected to the repo via Workers Builds (build `npm run build`, deploy `npx wrangler deploy`, assets from `dist` per `wrangler.jsonc`).
+- [ ] Workers Builds: enable preview builds for non-production branches (Settings > Build > Branch control). Build variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (Stage 1).
+- [ ] Supabase project (free). Auth: disable new sign-ups; create owner user; add the Worker's production and preview URLs to allowed redirect URLs.
 - [ ] Gemini API key from Google AI Studio, restricted to the Generative Language API.
 - [ ] Supabase secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`.
 - [ ] GitHub repo secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` (if the CLI needs it), E2E test user credentials.
@@ -176,10 +177,10 @@ Input: changelog / release notes / change description. Uses project test cases. 
 ## 9. Stages
 
 ### Stage 0 — UI prototype (no backend)
-- [ ] Vite + React + TS + Tailwind + shadcn/ui scaffold, routing, layout, theme.
-- [ ] All screens from section 6 with mock data from `src/mocks/`: login, project context editor, Bug Report (input + generated result), Scenarios (review list), Coverage matrix, Settings; remaining modules as disabled nav items with a placeholder page.
-- [ ] Responsive (desktop + 390 px phone) and light/dark.
-- [ ] PR with Cloudflare Pages preview URL and screenshots (desktop + mobile) of each screen in the PR description.
+- [x] Vite + React + TS + Tailwind + shadcn/ui scaffold, routing, layout, theme.
+- [x] All screens from section 6 with mock data from `src/mocks/`: login, project context editor, Bug Report (input + generated result), Scenarios (review list), Coverage matrix, Settings; remaining modules as disabled nav items with a placeholder page.
+- [x] Responsive (desktop + 390 px phone) and light/dark.
+- [x] PR with Cloudflare preview URL and screenshots (desktop + mobile) of each screen in the PR description.
 - [ ] **Stop. Owner reviews the prototype and requests changes. Iterate until approved.**
 
 ### Stage 1 — Foundation + Bug Report Polisher
@@ -206,3 +207,13 @@ Input: changelog / release notes / change description. Uses project test cases. 
 ## 10. Decision log
 
 (Add entries: date, decision, reason.)
+
+- 2026-12-20 · Hosting is Cloudflare **Workers** with static assets, not Pages. · The owner connected the repo through Workers Builds. SPA fallback lives in `wrangler.jsonc` instead of `public/_redirects`.
+- 2026-12-20 · Visual direction "Graphite": zinc neutrals, one indigo accent, Inter + JetBrains Mono (self-hosted via @fontsource), 32 px controls. · Chosen by the owner from three options; dense, tool-like, equal in light and dark.
+- 2026-12-20 · TypeScript pinned to 6.0.x. · npm `latest` is 7.x, but typescript-eslint supports `<6.1`.
+- 2026-12-20 · React Router 8 in data mode (`createBrowserRouter`), pages lazy-loaded. · Plain SPA, no framework mode needed for Workers static assets.
+- 2026-12-20 · shadcn/ui components copied from the official registry source (new-york-v4) into `src/components/ui`, with controls tightened to 32 px. · Matches the chosen density; CLI registry host was not reachable from the build sandbox, the code is identical.
+- 2026-12-20 · Domain types defined as Zod schemas in `src/lib/schemas.ts` already in Stage 0; mocks are validated against them in a unit test. · They become the contract for Supabase rows and LLM task output in Stage 1.
+- 2026-12-20 · Stage 0 mock API (`src/lib/mock-api.ts`) has the same async shape as the Stage 1 API; screens use TanStack Query hooks from `src/lib/queries.ts`. · Stage 1 swaps the query functions, not the screens.
+- 2026-12-20 · CI from Stage 0: lint, typecheck, unit tests, build. E2E (pytest-playwright) is added in Stage 1. · Approved by the owner.
+- 2026-12-20 · Prototype hooks: any email signs in; raw notes containing `#fail` show the invalid-output error path. · Lets the owner review the error and retry UI before a real backend exists.

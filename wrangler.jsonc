@@ -1,0 +1,11 @@
+{
+  // Cloudflare Workers static assets: the Vite build in ./dist served as an SPA.
+  // https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qa-workbench",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./dist/",
+    "not_found_handling": "single-page-application"
+  }
+}
