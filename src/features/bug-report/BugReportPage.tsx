@@ -6,7 +6,7 @@ import { useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
-import { EmptyState, ModuleLayout, PageHeader, Panel } from "@/components/ModuleLayout"
+import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
 import { useGenerate } from "@/components/useGenerate"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -80,7 +80,10 @@ export function BugReportPage() {
       <ModuleLayout
         input={
           <>
-            <Panel title="Your notes">
+            <Panel
+              title="Your notes"
+              gutter={<RunMarker running={gen.state.status === "loading"} runs={gen.runs} />}
+            >
               <div className="grid gap-3">
                 <ConfidentialNotice />
                 <div className="grid gap-1.5">

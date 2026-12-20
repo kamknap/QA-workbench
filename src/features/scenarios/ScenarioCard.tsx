@@ -153,7 +153,7 @@ export function ScenarioCard({
             )
           )}
           <ol className="grid gap-2 sm:gap-0">
-            <li className="hidden grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)] gap-2 pb-1 text-[11px] font-medium text-muted-foreground uppercase sm:grid">
+            <li className="hidden grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)] gap-2 pb-1 text-[12px] font-medium text-muted-foreground sm:grid">
               <span>#</span>
               <span>Action</span>
               <span>Data</span>

@@ -15,8 +15,8 @@ export function AppLayout() {
 
   return (
     <ActiveProjectProvider>
-      <div className="flex min-h-dvh">
-        <aside className="hidden w-64 shrink-0 border-r bg-sidebar md:block">
+      <div className="flex min-h-dvh bg-chrome">
+        <aside className="hidden w-64 shrink-0 bg-sidebar md:block">
           <div className="sticky top-0 h-dvh">
             <SidebarNav />
           </div>
@@ -30,8 +30,11 @@ export function AppLayout() {
         </Sheet>
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar onOpenMenu={() => setMenuOpen(true)} />
-          <main className="mx-auto w-full max-w-[1400px] flex-1 px-3 py-4 md:px-6 md:py-6">
-            <Outlet />
+          {/* The workspace sheet: inset from the chrome on wider screens. */}
+          <main className="flex-1 bg-background md:mr-2 md:mb-2 md:rounded-2xl md:border">
+            <div className="mx-auto w-full max-w-[1400px] px-3 py-4 md:px-6 md:py-6">
+              <Outlet />
+            </div>
           </main>
         </div>
       </div>

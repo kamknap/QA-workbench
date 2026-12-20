@@ -30,7 +30,7 @@ export function PairListEditor<K extends string, V extends string>({
   return (
     <div className="grid gap-2" data-testid={`${id}-editor`}>
       {items.length > 0 && (
-        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,5fr)_2rem] gap-2 px-0.5 text-[11px] font-medium text-muted-foreground uppercase sm:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,5fr)_2rem] gap-2 px-0.5 text-[12px] font-medium text-muted-foreground sm:grid">
           <span>{keyLabel}</span>
           <span>{valueLabel}</span>
         </div>

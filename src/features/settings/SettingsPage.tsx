@@ -134,7 +134,7 @@ export function SettingsPage() {
       <Panel title="Recent AI calls">
         <div className="-m-3 overflow-x-auto">
           <table className="w-full text-[13px]">
-            <thead className="text-left text-[11px] text-muted-foreground uppercase">
+            <thead className="text-left text-[12px] text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="px-3 py-2 font-medium">
                   Time

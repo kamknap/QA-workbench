@@ -7,7 +7,7 @@ import { useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
-import { EmptyState, ModuleLayout, PageHeader, Panel } from "@/components/ModuleLayout"
+import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
 import { useGenerate } from "@/components/useGenerate"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -117,7 +117,10 @@ export function ScenariosPage() {
       />
       <ModuleLayout
         input={
-          <Panel title="Input">
+          <Panel
+            title="Input"
+            gutter={<RunMarker running={gen.state.status === "loading"} runs={gen.runs} />}
+          >
             <div className="grid gap-4">
               <ConfidentialNotice />
               <Tabs value={source} onValueChange={(v) => setSource(v as "text" | "saved")}>

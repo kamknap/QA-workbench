@@ -47,7 +47,7 @@ Behaviour:
 7. Validate the response with Zod; on failure retry once, then return `422 invalid_model_output`.
 8. On `429`/`503` from Gemini: up to 2 retries with exponential backoff; then return `429 rate_limited` with `retryAfter` if known.
 9. Record a row in `llm_usage` (task, status, token counts if returned, duration).
-10. Per-user safety limit: reject with `429 local_limit` above N calls/minute and M calls/day (constants in config).
+10. Per-user safety limit: reject with `429 local_limit` above 10 calls/minute and 200 calls/day (constants in config, shown in Settings).
 
 Response: `{ "data": <validated task output>, "usage": { ... } }` or `{ "error": { "code", "message" } }`.
 
@@ -68,20 +68,22 @@ All tables: `id uuid pk default gen_random_uuid()`, `owner_id uuid not null defa
 | `projects` | `name`, `description text`, `platform enum(web, desktop, mobile)`, `glossary jsonb [{term, definition}]`, `roles jsonb [{name, description}]`, `environments jsonb [{name, details}]`, `devices jsonb [{name, details}]` (devices, browsers, OS versions), `is_confidential bool default false` | 1 |
 | `project_assets` | `project_id fk`, `storage_path`, `caption` | 1 |
 | `bug_reports` | `project_id`, `raw_notes`, `title`, `steps jsonb [string]`, `expected`, `actual`, `environment`, `severity enum(critical, major, minor, trivial)`, `priority enum(highest, high, medium, low, lowest)`, `asset_ids uuid[]`, `markdown` | 1 |
-| `llm_usage` | `task`, `status`, `input_tokens`, `output_tokens`, `duration_ms` | 1 |
+| `llm_usage` | `project_id` nullable (null for `system.ping`), `task`, `status`, `input_tokens`, `output_tokens`, `duration_ms` | 1 |
 | `requirements` | `project_id`, `key` (e.g. REQ-1 or Jira key; unique per project), `title`, `body` | 1 |
-| `test_cases` | `project_id`, `key` (TC-001), `title`, `preconditions`, `steps jsonb [{action, data, expected}]`, `type enum(positive, negative, boundary)`, `technique enum(equivalence_partitioning, boundary_value_analysis, decision_table, state_transition, error_guessing, other)`, `priority`, `tags text[]`, `status enum(draft, approved)`, `generated bool` | 2 |
+| `test_cases` | `project_id`, `key` (TC-001; unique per project, next free number assigned in code on save, never by the model), `title`, `preconditions`, `steps jsonb [{action, data, expected}]`, `type enum(positive, negative, boundary)`, `technique enum(equivalence_partitioning, boundary_value_analysis, decision_table, state_transition, error_guessing, other)`, `priority enum(highest, high, medium, low, lowest)`, `tags text[]`, `status enum(draft, approved)`, `generated bool`, `rationale text` (how the technique was applied) | 2 |
 | `requirement_test_links` | `requirement_id`, `test_case_id` (pk on both) | 2 |
-| `requirement_reviews` | `requirement_id` nullable, `input_text`, `result jsonb` | 3 |
+| `requirement_reviews` | `project_id`, `requirement_id` nullable, `input_text`, `result jsonb` | 3 |
 | `generated_code` | `project_id`, `test_case_id` nullable, `platform`, `framework`, `files jsonb [{path, content}]` | 4 |
 | `debug_sessions` | `project_id`, `platform`, `input jsonb`, `result jsonb` | 4 |
 
 Storage: private bucket `screenshots`, objects at `{uid}/{projectId}/{uuid}.{ext}`; policies restrict to `(storage.foldername(name))[1] = auth.uid()::text`.
 
+Deleting a project: every table that has `project_id` references `projects` with `on delete cascade`; link tables cascade from both sides. The client first removes the project's Storage objects (`{uid}/{projectId}/`), then deletes the row, and shows a confirmation that names what will be deleted.
+
 ## 4. Cross-cutting features
 
 ### 4.1 Auth
-Supabase email + password (or magic link). Sign-ups disabled in Supabase Auth settings; the owner's account is created manually. All routes except `/login` require a session.
+Supabase email + password (no magic link: E2E tests sign in with a password). Sign-ups disabled in Supabase Auth settings; the owner's account is created manually. All routes except `/login` require a session.
 
 ### 4.2 Project context
 Create/edit/delete projects. A project switcher is always visible. Context editor: description, platform, requirements (compact list with add / edit / delete, see 5.0), environments (name + URL, build, test data notes), devices and browsers (name + OS, version, resolution), glossary, roles, screenshots (upload, caption, delete, client-side resize). Requirements and environments come first so they can be set up when the project is created. All AI modules read the active project's context.
@@ -96,7 +98,7 @@ Project setting "Contains confidential data". When on: a visible badge, all AI a
 AI connection status ("Test connection" calls a cheap `system.ping` task), today's usage from `llm_usage`, mock mode indicator, sign out.
 
 ### 4.6 History
-Every module saves its results to its table; each module page shows recent items for the active project, with reopen, duplicate, delete.
+Every module saves its results to its table; each module page shows recent items for the active project, with reopen, duplicate, delete. Generated test cases are saved right away as `status = draft, generated = true`, so a review in progress survives a reload; the Scenarios review list shows the drafts of the last generation, "Discard" deletes a draft, "Accept" sets `approved`.
 
 ## 5. Modules
 
@@ -122,6 +124,9 @@ UI: review list (accept / edit / discard per case), bulk approve, save to `test_
 
 ### 5.3 Coverage matrix (stage 2)
 Requirements × test cases. Shows per-requirement count, highlights uncovered requirements, filter by technique/type/status. Click to link/unlink.
+
+### 5.3a Test case library (stage 2)
+All saved test cases of the active project: table on desktop, cards on a phone; filter by requirement, technique, type, status and tag; search by key or title. Open a case to edit all fields and steps, change status, link requirements. Bulk select for status change, delete and export (5.4). This page is where exports start.
 
 ### 5.4 Exports (stage 2, extended later)
 Pure functions in `src/lib/exporters/` with unit tests:
@@ -159,11 +164,11 @@ Input: changelog / release notes / change description. Uses project test cases. 
 
 ## 6. UI
 
-- Layout: left sidebar (project switcher on top; nav: Project context, Bug Report, Requirements, Scenarios, Coverage, Requirement Review, Test Code, Debug, API, Test Data, Regression, Settings). Not-yet-built modules visible but disabled with a "Stage N" badge.
+- Layout: left sidebar (project switcher on top; nav: Project context, Bug Report, Requirements, Scenarios, Test cases, Coverage, Requirement Review, Test Code, Debug, API, Test Data, Regression, Settings). Not-yet-built modules visible but disabled with a "Stage N" badge.
 - Top bar: active project name, confidential badge, EN/PL output toggle, user menu.
 - Module page pattern: input panel (left) → output panel (right); stacked on mobile. Primary action button "Generate", loading state with cancel, results as editable cards, actions Save / Copy / Export.
 - Mobile: sidebar becomes a drawer; all modules usable on a 390 px wide screen.
-- Visual direction: clean, dense, tool-like; light and dark theme. Final direction decided in stage 0.
+- Visual direction "Notebook" (see decision log): technical and minimal, like a computational notebook; dense; light and dark theme.
 
 ## 7. Testing and quality
 
@@ -171,6 +176,17 @@ Input: changelog / release notes / change description. Uses project test cases. 
 - E2E (pytest-playwright, `tests/e2e`): login, project CRUD, each module happy path + one error path, confidential blocking, mobile viewport smoke. LLM in mock mode. Test user credentials from CI secrets.
 - CI (GitHub Actions): lint, typecheck, unit, build, E2E on every PR. Deploy of migrations and functions on merge to `main` via Supabase CLI with `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` repo secrets.
 - README: what it is, screenshots, architecture diagram, how to run locally, test strategy. It is a portfolio piece.
+
+## 7a. Known constraints of the free plans
+
+Checked on 2026-12-20; re-check before relying on them.
+- **Gemini API free tier**: Google's pricing page marks free-tier content as "Used to improve our products: Yes" (paid tier: No). See https://ai.google.dev/gemini-api/docs/pricing and https://ai.google.dev/gemini-api/docs/logs-policy. Consequence: even non-confidential projects must not contain personal data, credentials or client secrets. The Project context page states this next to the confidential switch. A paid key or a local model (2.2) lifts it.
+- **Supabase free plan**: a project is paused after 7 days of low activity and can be restored for up to a year (https://supabase.com/docs/guides/platform/free-project-pausing). Decide in Stage 1: accept manual restore, or add a scheduled GitHub Actions workflow that makes a small authenticated request every few days.
+
+## 7b. Backlog (not scheduled)
+
+- Export and import of a whole project as JSON (backup, since the free database can be paused or lost).
+- Stale-test signal: flag test cases linked to a requirement that changed after the test case was last updated.
 
 ## 8. Manual setup (owner)
 
@@ -202,7 +218,7 @@ Input: changelog / release notes / change description. Uses project test cases. 
 - [ ] Unit tests, E2E tests, CI workflows, README first version.
 
 ### Stage 2 — Scenarios, coverage, exports
-- [ ] `test_cases`, `requirement_test_links`; modules 5.2 (incl. manual entry), 5.3, 5.4.
+- [ ] `test_cases`, `requirement_test_links`; modules 5.2 (incl. manual entry), 5.3, 5.3a, 5.4.
 
 ### Stage 3 — Requirement Reviewer
 - [ ] Module 5.5.
@@ -229,3 +245,5 @@ Input: changelog / release notes / change description. Uses project test cases. 
 - 2026-12-20 · Requirements get their own page and a section in Project context (new 5.0), and move to Stage 1. · Owner: requirements must be definable when a project is set up, not only through the Reviewer.
 - 2026-12-20 · Projects get a `devices` list; environments and devices are picked in Bug Report. · Owner: environments and devices belong to the project context.
 - 2026-12-20 · Manual entry in every AI module that produces an artifact. · Owner: in a confidential project nothing could be written or exported, which contradicted 4.4.
+- 2026-12-20 · Gaps found in the SPEC review added: test case library (5.3a), `rationale` / `priority` / key rules on `test_cases`, `project_id` on `llm_usage` and `requirement_reviews`, drafts persisted during review, cascade delete incl. Storage, password-only auth, limits 10/min and 200/day, free-plan constraints (7a), backlog (7b). · Approved by the owner.
+- 2026-12-20 · Visual direction changed from "Graphite" to "Notebook": Google Sans Flex + Google Sans Code (OFL, via @fontsource), flat chrome with an inset rounded workspace sheet, panels as notebook cells with a run marker gutter, pill buttons, Google-style blue. · Owner: Graphite looked like every AI-made project; wanted a technical, minimal look like Google Colab.
