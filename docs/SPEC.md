@@ -1,0 +1,208 @@
+# QA Workbench — Specification
+
+Owner: Kamil (GitHub: kamknap). Single-user app for now; designed so it can later be opened to other users.
+
+## 1. Goals
+
+- Cut repetitive QA work: bug reports, test scenarios, requirement review, test code, debugging.
+- Practise and demonstrate ISTQB test design techniques and SDET skills (portfolio project: the app itself is covered by automated tests).
+- Zero running cost: Cloudflare Pages, Supabase free plan, Gemini API free tier.
+
+### Non-goals (for now)
+
+- Multi-user collaboration, billing, public sign-up.
+- Processing client data under NDA. Confidential projects are blocked from AI calls (see 4.4). A local model provider may be added later.
+
+## 2. Architecture
+
+```
+Browser (React SPA on Cloudflare Pages)
+  ├── supabase-js ──> Supabase Auth (email login, sign-ups disabled)
+  ├── supabase-js ──> Postgres (RLS: owner_id = auth.uid())
+  ├── supabase-js ──> Storage bucket "screenshots" (private, path {uid}/{projectId}/...)
+  └── fetch + user JWT ──> Edge Function "llm" ──> Gemini API (key in Supabase secret)
+```
+
+### 2.1 Edge Function `llm`
+
+Request (POST, `Authorization: Bearer <user JWT>`):
+
+```json
+{
+  "task": "bug_report.polish",
+  "projectId": "uuid",
+  "input": { "...task-specific, validated by Zod..." },
+  "outputLanguage": "en"
+}
+```
+
+Behaviour:
+
+1. Verify JWT; reject if the user's email is not in the `ALLOWED_EMAILS` secret (comma-separated).
+2. Validate `task` against the registry in `supabase/functions/llm/tasks/` and `input` against that task's Zod schema.
+3. Load the project with the user's JWT (RLS applies). Reject with `403 confidential_project` if `is_confidential`.
+4. Build the prompt server-side: task instructions + compact project context (description, platform, glossary, roles) + input.
+5. Images: the client sends Storage paths; the function downloads them with the user's JWT and sends them to Gemini as inline image data. Limit: max 5 images, max 4 MB each (resize client-side before upload).
+6. Call Gemini `generateContent` with JSON output (`responseMimeType: application/json` + response schema derived from the task's Zod schema). Model from secret `GEMINI_MODEL`; it must support image input and structured output. Check current model names in Google's docs.
+7. Validate the response with Zod; on failure retry once, then return `422 invalid_model_output`.
+8. On `429`/`503` from Gemini: up to 2 retries with exponential backoff; then return `429 rate_limited` with `retryAfter` if known.
+9. Record a row in `llm_usage` (task, status, token counts if returned, duration).
+10. Per-user safety limit: reject with `429 local_limit` above N calls/minute and M calls/day (constants in config).
+
+Response: `{ "data": <validated task output>, "usage": { ... } }` or `{ "error": { "code", "message" } }`.
+
+Mock mode: if secret `LLM_MOCK=true` (and in the frontend if `VITE_LLM_MOCK=true`), return fixtures from `supabase/functions/llm/fixtures/<task>.json`. E2E tests use mock mode: deterministic and no quota used.
+
+Secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`, optional `LLM_MOCK`.
+
+### 2.2 Provider abstraction
+
+Inside the function, `LLMProvider` interface: `generate({ system, parts, schema }) -> { json, usage }`. Implement `GeminiProvider` only. The interface allows adding an OpenAI-compatible (LM Studio) or Anthropic provider later without touching tasks.
+
+## 3. Data model (Postgres)
+
+All tables: `id uuid pk default gen_random_uuid()`, `owner_id uuid not null default auth.uid() references auth.users`, `created_at`, `updated_at`; RLS enabled with select/insert/update/delete policies on `owner_id = auth.uid()`. Create a table in the stage that first needs it.
+
+| Table | Key columns | Stage |
+|---|---|---|
+| `projects` | `name`, `description text`, `platform enum(web, desktop, mobile)`, `glossary jsonb [{term, definition}]`, `roles jsonb [{name, description}]`, `environments jsonb [{name, details}]`, `is_confidential bool default false` | 1 |
+| `project_assets` | `project_id fk`, `storage_path`, `caption` | 1 |
+| `bug_reports` | `project_id`, `raw_notes`, `title`, `steps jsonb [string]`, `expected`, `actual`, `environment`, `severity enum(critical, major, minor, trivial)`, `priority enum(highest, high, medium, low, lowest)`, `asset_ids uuid[]`, `markdown` | 1 |
+| `llm_usage` | `task`, `status`, `input_tokens`, `output_tokens`, `duration_ms` | 1 |
+| `requirements` | `project_id`, `key` (e.g. REQ-1 or Jira key), `title`, `body` | 2 |
+| `test_cases` | `project_id`, `key` (TC-001), `title`, `preconditions`, `steps jsonb [{action, data, expected}]`, `type enum(positive, negative, boundary)`, `technique enum(equivalence_partitioning, boundary_value_analysis, decision_table, state_transition, error_guessing, other)`, `priority`, `tags text[]`, `status enum(draft, approved)`, `generated bool` | 2 |
+| `requirement_test_links` | `requirement_id`, `test_case_id` (pk on both) | 2 |
+| `requirement_reviews` | `requirement_id` nullable, `input_text`, `result jsonb` | 3 |
+| `generated_code` | `project_id`, `test_case_id` nullable, `platform`, `framework`, `files jsonb [{path, content}]` | 4 |
+| `debug_sessions` | `project_id`, `platform`, `input jsonb`, `result jsonb` | 4 |
+
+Storage: private bucket `screenshots`, objects at `{uid}/{projectId}/{uuid}.{ext}`; policies restrict to `(storage.foldername(name))[1] = auth.uid()::text`.
+
+## 4. Cross-cutting features
+
+### 4.1 Auth
+Supabase email + password (or magic link). Sign-ups disabled in Supabase Auth settings; the owner's account is created manually. All routes except `/login` require a session.
+
+### 4.2 Project context
+Create/edit/delete projects. A project switcher is always visible. Context editor: description, platform, glossary, roles, environments, screenshots (upload, caption, delete, client-side resize). All AI modules read the active project's context.
+
+### 4.3 Output language
+Global toggle EN/PL in the top bar, stored per user (localStorage is fine). Sent as `outputLanguage` with every AI request.
+
+### 4.4 Confidential flag
+Project setting "Contains confidential data". When on: a visible badge, all AI actions disabled with an explanation tooltip, and server-side rejection (2.1 step 3). Manual features (editing, exports) still work.
+
+### 4.5 Settings
+AI connection status ("Test connection" calls a cheap `system.ping` task), today's usage from `llm_usage`, mock mode indicator, sign out.
+
+### 4.6 History
+Every module saves its results to its table; each module page shows recent items for the active project, with reopen, duplicate, delete.
+
+## 5. Modules
+
+### 5.1 Bug Report Polisher (stage 1)
+Input: raw notes (free text, any language), optional screenshots from project assets or new upload, optional environment (pick from project environments).
+Task `bug_report.polish` output: `title`, `steps[]`, `expected`, `actual`, `environment`, `severity`, `priority`, `notes_for_reporter[]` (missing info the tester should add).
+UI: editable fields after generation, "Copy as Markdown (Jira)" and "Copy as plain text", save.
+Acceptance: title ≤ 120 chars, imperative-free factual style; steps numbered and reproducible; expected ≠ actual; missing info listed instead of invented.
+
+### 5.2 Test Scenario Generator (stage 2)
+Input: user story / requirement text (or pick saved requirements), optional screenshots, chosen techniques (multi-select), depth (smoke / standard / thorough).
+Task `scenarios.generate` output: list of test cases (fields as in `test_cases`), each with `technique`, `type`, linked requirement keys, and a one-line rationale of how the technique was applied.
+Code, not LLM: when the user provides field rules (type, min, max, allowed values), BVA and equivalence partition values are computed in TypeScript and passed to the model as fixed input.
+UI: review list (accept / edit / discard per case), bulk approve, save to `test_cases`.
+
+### 5.3 Coverage matrix (stage 2)
+Requirements × test cases. Shows per-requirement count, highlights uncovered requirements, filter by technique/type/status. Click to link/unlink.
+
+### 5.4 Exports (stage 2, extended later)
+Pure functions in `src/lib/exporters/` with unit tests:
+- Generic CSV (one row per step, test fields repeated or blank per option).
+- Xray CSV and TestRail CSV: verify current import column conventions in their docs; keep column mapping in one config object.
+- Gherkin `.feature`: one Feature per requirement, Scenario per test case; Scenario Outline + Examples for BVA/EP data.
+- Markdown for Jira (single case and full list).
+Stage 4–5 add: pytest files, Postman Collection v2.1.
+
+### 5.5 Requirement Reviewer (stage 3)
+Input: user story / requirement text.
+Task `requirements.review` output: `issues[]` (`type: ambiguity | missing_acceptance_criteria | contradiction | untestable | missing_non_functional | unhandled_edge_case`, `quote`, `explanation`, `question_for_client`), `suggested_acceptance_criteria[]` (Given/When/Then), `testability_score 1–5` with justification.
+UI: "Copy questions for client" (English, numbered), "Save as requirement", "Generate scenarios from this".
+
+### 5.6 Test Code Generator (stage 4; web → desktop → mobile)
+Input: one or more saved test cases (or free scenario text), platform from project (overridable), structural input:
+- Web: HTML/DOM snippet → Playwright Python (pytest-playwright), Page Object Model, locators preferring `get_by_role`, `get_by_label`, `get_by_test_id`.
+- Desktop (Windows): UI tree from pywinauto `print_control_identifiers()` or Accessibility Insights (AutomationId, Name, ControlType) → pywinauto (UIA backend), page/window objects. Electron apps: Playwright.
+- Mobile: Appium page source XML → Appium Python client (UiAutomator2 / XCUITest), accessibility id preferred.
+Task `codegen.generate` output: `files[{path, content}]` (page objects, test file, `conftest.py`, `requirements.txt`), `assumptions[]`, `locator_warnings[]` (fragile locators, missing ids). Without structural input the generator must mark locators as placeholders, not guess silently.
+UI: file tabs with syntax highlighting, copy per file, download ZIP.
+
+### 5.7 Debug Assistant (stage 4)
+Input: platform, failing test code, error/stack trace, optional screenshot, optional logs.
+Task `debug.analyze` output: `category: timing_flaky | locator | test_data | environment | product_bug | test_logic`, `confidence 0–1`, `explanation`, `evidence[]` (quotes from input), `fix` (code or steps), `how_to_verify`, `prevention` (e.g. web-first assertions, explicit waits on window in pywinauto).
+
+### 5.8 API Helper (stage 5)
+Input: OpenAPI (JSON/YAML) or curl command(s). Output: test cases (status codes, validation, auth, boundary values), Postman Collection v2.1 export, pytest + requests file.
+
+### 5.9 Test Data Generator (stage 5)
+Input: field definitions and rules. Valid / invalid / boundary sets computed in code where possible; LLM only for realistic values. Export JSON/CSV. Synthetic data only.
+
+### 5.10 Regression Selector (stage 5)
+Input: changelog / release notes / change description. Uses project test cases. Output: ranked test cases and areas to retest, each with rationale and risk level, plus "untested areas" suggestions.
+
+## 6. UI
+
+- Layout: left sidebar (project switcher on top; nav: Project context, Bug Report, Scenarios, Coverage, Requirement Review, Test Code, Debug, API, Test Data, Regression, Settings). Not-yet-built modules visible but disabled with a "Stage N" badge.
+- Top bar: active project name, confidential badge, EN/PL output toggle, user menu.
+- Module page pattern: input panel (left) → output panel (right); stacked on mobile. Primary action button "Generate", loading state with cancel, results as editable cards, actions Save / Copy / Export.
+- Mobile: sidebar becomes a drawer; all modules usable on a 390 px wide screen.
+- Visual direction: clean, dense, tool-like; light and dark theme. Final direction decided in stage 0.
+
+## 7. Testing and quality
+
+- Unit (Vitest): exporters, BVA/EP calculators, Zod schemas, prompt builders.
+- E2E (pytest-playwright, `tests/e2e`): login, project CRUD, each module happy path + one error path, confidential blocking, mobile viewport smoke. LLM in mock mode. Test user credentials from CI secrets.
+- CI (GitHub Actions): lint, typecheck, unit, build, E2E on every PR. Deploy of migrations and functions on merge to `main` via Supabase CLI with `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` repo secrets.
+- README: what it is, screenshots, architecture diagram, how to run locally, test strategy. It is a portfolio piece.
+
+## 8. Manual setup (owner)
+
+- [ ] GitHub repo `kamknap/qa-workbench`; Claude GitHub App installed on it.
+- [ ] Cloudflare Pages project connected to the repo (build `npm run build`, output `dist`), env vars `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Preview deployments on for PRs.
+- [ ] Supabase project (free). Auth: disable new sign-ups; create owner user; add Cloudflare Pages production and preview URLs to allowed redirect URLs.
+- [ ] Gemini API key from Google AI Studio, restricted to the Generative Language API.
+- [ ] Supabase secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`.
+- [ ] GitHub repo secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` (if the CLI needs it), E2E test user credentials.
+
+## 9. Stages
+
+### Stage 0 — UI prototype (no backend)
+- [ ] Vite + React + TS + Tailwind + shadcn/ui scaffold, routing, layout, theme.
+- [ ] All screens from section 6 with mock data from `src/mocks/`: login, project context editor, Bug Report (input + generated result), Scenarios (review list), Coverage matrix, Settings; remaining modules as disabled nav items with a placeholder page.
+- [ ] Responsive (desktop + 390 px phone) and light/dark.
+- [ ] PR with Cloudflare Pages preview URL and screenshots (desktop + mobile) of each screen in the PR description.
+- [ ] **Stop. Owner reviews the prototype and requests changes. Iterate until approved.**
+
+### Stage 1 — Foundation + Bug Report Polisher
+- [ ] Supabase migrations: `projects`, `project_assets`, `bug_reports`, `llm_usage`, RLS, storage bucket + policies.
+- [ ] Auth flow, protected routes.
+- [ ] Project context CRUD + screenshot upload.
+- [ ] Edge Function `llm`: auth + allowlist, task registry, confidential check, Gemini provider, Zod validation, retries, usage logging, limits, mock mode; tasks `system.ping`, `bug_report.polish`.
+- [ ] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
+- [ ] Bug Report Polisher module (5.1) with history.
+- [ ] Unit tests, E2E tests, CI workflows, README first version.
+
+### Stage 2 — Scenarios, coverage, exports
+- [ ] `requirements`, `test_cases`, `requirement_test_links`; modules 5.2, 5.3, 5.4.
+
+### Stage 3 — Requirement Reviewer
+- [ ] Module 5.5.
+
+### Stage 4 — Test Code Generator + Debug Assistant
+- [ ] Web, then desktop, then mobile; modules 5.6, 5.7; pytest export.
+
+### Stage 5 — API Helper, Test Data, Regression Selector
+- [ ] Modules 5.8, 5.9, 5.10; Postman export.
+
+## 10. Decision log
+
+(Add entries: date, decision, reason.)
