@@ -220,7 +220,7 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] Edge Function `llm`: auth + allowlist, task registry, confidential check, Gemini provider, Zod validation, retries, usage logging, limits, mock mode; tasks `system.ping`, `bug_report.polish`.
 - [x] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
 - [x] Bug Report Polisher module (5.1) with history and manual entry.
-- [ ] Unit tests, E2E tests, CI workflows, README first version.
+- [x] Unit tests, E2E tests, CI workflows, README first version.
 
 ### Stage 2 — Scenarios, coverage, exports
 - [ ] `test_cases`, `requirement_test_links`; modules 5.2 (incl. manual entry), 5.3, 5.3a, 5.4.
@@ -269,3 +269,4 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-20 · No `VITE_LLM_MOCK`: the client learns mock mode from `usage.mock` in the function's answer. Optional `VITE_LLM_URL` points the client at a function running outside Supabase (local development). · One source of truth for mock mode.
 - 2026-12-20 · `deploy-supabase.yml` runs `supabase db push` and `supabase functions deploy llm` on merges to `main` touching `supabase/`, and skips with a notice until the repo secrets exist. `deno.lock` is not committed. · The hosted edge runtime is older than local Deno and may not read a newer lockfile.
 - 2026-12-20 · Saved bug reports keep `asset_ids`, `generated` (model vs manual) and the Jira Markdown in the output language. Reopening a report from history and saving updates that row; Duplicate and new generations insert a new one. Only the title is required to save, so manual entries can be partial. · Matches 4.4 and 4.6 without a separate draft table.
+- 2026-12-20 · Keepalive: `keepalive.yml` runs every 3 days and makes one anonymous REST query (`projects?select=id&limit=1`); it needs the `SUPABASE_PROJECT_REF` secret and the `SUPABASE_PUBLISHABLE_KEY` repository variable, and skips with a notice without them. · The publishable key is public by design, so it is a variable, not a secret.

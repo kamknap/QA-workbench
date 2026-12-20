@@ -48,6 +48,8 @@ docs/
 - `npm run lint` / `npm run typecheck`
 - `npm run test` (Vitest, unit)
 - `pytest tests/e2e` (E2E, runs against `BASE_URL`, LLM in mock mode)
+- `npm run db:start` / `npm run db:reset` / `npm run db:types` (local Supabase stack, regenerate DB types after a migration)
+- `cd supabase/functions/llm && deno task check && deno task test` (Edge Function)
 
 Keep these working; CI runs lint, typecheck, unit tests, build and E2E (mock LLM) on every PR.
 
