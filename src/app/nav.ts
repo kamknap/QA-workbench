@@ -1,5 +1,6 @@
 import {
   Bug,
+  ClipboardList,
   Code2,
   FileSearch,
   FolderKanban,
@@ -32,6 +33,7 @@ export const projectNavItem = (projectId: string | undefined): NavItem => ({
 
 export const moduleNav: NavItem[] = [
   { label: "Bug Report", to: "/bug-report", icon: Bug, testId: "nav-bug-report" },
+  { label: "Requirements", to: "/requirements", icon: ClipboardList, testId: "nav-requirements" },
   { label: "Scenarios", to: "/scenarios", icon: ListChecks, testId: "nav-scenarios" },
   { label: "Coverage", to: "/coverage", icon: Grid3x3, testId: "nav-coverage" },
   {

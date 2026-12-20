@@ -16,6 +16,8 @@ export const projectSchema = z.object({
   glossary: z.array(z.object({ term: z.string(), definition: z.string() })),
   roles: z.array(z.object({ name: z.string(), description: z.string() })),
   environments: z.array(z.object({ name: z.string(), details: z.string() })),
+  /** Devices, browsers and OS versions under test (SPEC 4.2). */
+  devices: z.array(z.object({ name: z.string(), details: z.string() })),
   isConfidential: z.boolean(),
   updatedAt: z.string(),
 })

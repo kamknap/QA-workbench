@@ -1,6 +1,6 @@
-import { CheckCheck, ListChecks, Save } from "lucide-react"
+import { CheckCheck, ListChecks, PenLine, Save } from "lucide-react"
 import { useState } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
 import { useOutputLanguage } from "@/app/providers/language"
@@ -16,7 +16,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { api } from "@/lib/mock-api"
-import { useRequirements, useSaveTestCases } from "@/lib/queries"
+import { CopyButton } from "@/components/CopyButton"
+import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
+import { useRequirements, useSaveTestCases, useTestCases } from "@/lib/queries"
+import { nextTestCaseKey } from "@/lib/requirement-key"
 import { TECHNIQUE_LABELS, techniqueSchema, type Technique, type TestCase } from "@/lib/schemas"
 import { mockScenarioInput } from "@/mocks/test-cases"
 import { FieldRules, type FieldRule } from "./FieldRules"
@@ -28,9 +31,12 @@ export function ScenariosPage() {
   const { project } = useActiveProject()
   const { lang } = useOutputLanguage()
   const { data: requirements = [] } = useRequirements(project?.id ?? "")
-  const [source, setSource] = useState<"text" | "saved">("text")
+  // "Generate scenarios" on a requirement opens this page with ?requirement=<id>.
+  const [params] = useSearchParams()
+  const fromRequirement = params.get("requirement")
+  const [source, setSource] = useState<"text" | "saved">(fromRequirement ? "saved" : "text")
   const [text, setText] = useState(mockScenarioInput)
-  const [reqIds, setReqIds] = useState<string[]>(["r-2"])
+  const [reqIds, setReqIds] = useState<string[]>([fromRequirement ?? "r-2"])
   const [techniques, setTechniques] = useState<Technique[]>([
     "boundary_value_analysis",
     "equivalence_partitioning",
@@ -40,6 +46,8 @@ export function ScenariosPage() {
   const [depth, setDepth] = useState<Depth>("standard")
   const [rules, setRules] = useState<FieldRule[]>([{ name: "Quantity", min: "1", max: "10" }])
   const [decisions, setDecisions] = useState<Record<string, Decision>>({})
+  const [manualIds, setManualIds] = useState<string[]>([])
+  const { data: savedCases = [] } = useTestCases(project?.id ?? "")
   const gen = useGenerate((_input: string, signal: AbortSignal) =>
     api.generateScenarios(_input, signal),
   )
@@ -58,6 +66,31 @@ export function ScenariosPage() {
   const generate = async () => {
     setDecisions({})
     await gen.run(text)
+  }
+
+  /** Manual entry works for confidential projects too (SPEC 4.4). */
+  const addManualCase = () => {
+    const key = nextTestCaseKey([...savedCases, ...cases].map((c) => c.key))
+    const tc: TestCase = {
+      id: `manual-${Date.now()}`,
+      projectId: project.id,
+      key,
+      title: "",
+      preconditions: "",
+      steps: [{ action: "", data: "", expected: "" }],
+      type: "positive",
+      technique: "other",
+      priority: "medium",
+      tags: [],
+      status: "draft",
+      generated: false,
+      requirementKeys: requirements
+        .filter((r) => source === "saved" && reqIds.includes(r.id))
+        .map((r) => r.key),
+      rationale: "",
+    }
+    setManualIds((ids) => [...ids, tc.id])
+    gen.set([...cases, tc])
   }
 
   const updateCase = (tc: TestCase) => gen.set(cases.map((c) => (c.id === tc.id ? tc : c)))
@@ -189,13 +222,18 @@ export function ScenariosPage() {
                 <span className="text-[11px] text-muted-foreground">
                   Output language: <span className="font-mono uppercase">{lang}</span>
                 </span>
-                <AiActionButton
-                  onClick={generate}
-                  disabled={!canGenerate || gen.state.status === "loading"}
-                  data-testid="generate"
-                >
-                  Generate
-                </AiActionButton>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" onClick={addManualCase} data-testid="add-manual-case">
+                    <PenLine /> Add manually
+                  </Button>
+                  <AiActionButton
+                    onClick={generate}
+                    disabled={!canGenerate || gen.state.status === "loading"}
+                    data-testid="generate"
+                  >
+                    Generate
+                  </AiActionButton>
+                </div>
               </div>
             </div>
           </Panel>
@@ -208,7 +246,8 @@ export function ScenariosPage() {
                 title="No scenarios yet"
                 data-testid="scenarios-empty"
               >
-                Describe the feature, pick techniques and press Generate. Saved cases appear in{" "}
+                Describe the feature, pick techniques and press Generate, or add cases manually.
+                Saved cases appear in{" "}
                 <Link to="/coverage" className="text-primary underline-offset-2 hover:underline">
                   Coverage
                 </Link>
@@ -232,6 +271,13 @@ export function ScenariosPage() {
                     </span>
                   </p>
                   <div className="flex gap-1.5">
+                    <CopyButton
+                      label="Jira"
+                      aria-label="Copy accepted test cases as Markdown (Jira)"
+                      getText={() => testCasesToJiraMarkdown(accepted)}
+                      disabled={accepted.length === 0}
+                      data-testid="copy-cases-jira"
+                    />
                     <Button
                       variant="outline"
                       size="sm"
@@ -264,6 +310,7 @@ export function ScenariosPage() {
                       decision={decisionOf(tc.id)}
                       onDecide={(d) => setDecisions((s) => ({ ...s, [tc.id]: d }))}
                       onChange={updateCase}
+                      startEditing={manualIds.includes(tc.id)}
                     />
                   ))}
                 </ul>

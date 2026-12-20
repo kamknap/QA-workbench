@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/mock-api"
-import type { BugReportDraft, Project, RequirementTestLink, TestCase } from "@/lib/schemas"
+import type {
+  BugReportDraft,
+  Project,
+  Requirement,
+  RequirementTestLink,
+  TestCase,
+} from "@/lib/schemas"
 
 export const qk = {
   projects: ["projects"] as const,
@@ -71,6 +77,25 @@ export function useDeleteBugReport(pid: string) {
 
 export const useRequirements = (pid: string) =>
   useQuery({ queryKey: qk.requirements(pid), queryFn: () => api.listRequirements(pid) })
+
+export function useSaveRequirement(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (r: Omit<Requirement, "id"> & { id?: string }) => api.saveRequirement(r),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.requirements(pid) }),
+  })
+}
+
+export function useDeleteRequirement(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api.deleteRequirement(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.requirements(pid) })
+      qc.invalidateQueries({ queryKey: qk.links })
+    },
+  })
+}
 
 export const useTestCases = (pid: string) =>
   useQuery({ queryKey: qk.testCases(pid), queryFn: () => api.listTestCases(pid) })

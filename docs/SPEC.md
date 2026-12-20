@@ -65,11 +65,11 @@ All tables: `id uuid pk default gen_random_uuid()`, `owner_id uuid not null defa
 
 | Table | Key columns | Stage |
 |---|---|---|
-| `projects` | `name`, `description text`, `platform enum(web, desktop, mobile)`, `glossary jsonb [{term, definition}]`, `roles jsonb [{name, description}]`, `environments jsonb [{name, details}]`, `is_confidential bool default false` | 1 |
+| `projects` | `name`, `description text`, `platform enum(web, desktop, mobile)`, `glossary jsonb [{term, definition}]`, `roles jsonb [{name, description}]`, `environments jsonb [{name, details}]`, `devices jsonb [{name, details}]` (devices, browsers, OS versions), `is_confidential bool default false` | 1 |
 | `project_assets` | `project_id fk`, `storage_path`, `caption` | 1 |
 | `bug_reports` | `project_id`, `raw_notes`, `title`, `steps jsonb [string]`, `expected`, `actual`, `environment`, `severity enum(critical, major, minor, trivial)`, `priority enum(highest, high, medium, low, lowest)`, `asset_ids uuid[]`, `markdown` | 1 |
 | `llm_usage` | `task`, `status`, `input_tokens`, `output_tokens`, `duration_ms` | 1 |
-| `requirements` | `project_id`, `key` (e.g. REQ-1 or Jira key), `title`, `body` | 2 |
+| `requirements` | `project_id`, `key` (e.g. REQ-1 or Jira key; unique per project), `title`, `body` | 1 |
 | `test_cases` | `project_id`, `key` (TC-001), `title`, `preconditions`, `steps jsonb [{action, data, expected}]`, `type enum(positive, negative, boundary)`, `technique enum(equivalence_partitioning, boundary_value_analysis, decision_table, state_transition, error_guessing, other)`, `priority`, `tags text[]`, `status enum(draft, approved)`, `generated bool` | 2 |
 | `requirement_test_links` | `requirement_id`, `test_case_id` (pk on both) | 2 |
 | `requirement_reviews` | `requirement_id` nullable, `input_text`, `result jsonb` | 3 |
@@ -84,13 +84,13 @@ Storage: private bucket `screenshots`, objects at `{uid}/{projectId}/{uuid}.{ext
 Supabase email + password (or magic link). Sign-ups disabled in Supabase Auth settings; the owner's account is created manually. All routes except `/login` require a session.
 
 ### 4.2 Project context
-Create/edit/delete projects. A project switcher is always visible. Context editor: description, platform, glossary, roles, environments, screenshots (upload, caption, delete, client-side resize). All AI modules read the active project's context.
+Create/edit/delete projects. A project switcher is always visible. Context editor: description, platform, requirements (compact list with add / edit / delete, see 5.0), environments (name + URL, build, test data notes), devices and browsers (name + OS, version, resolution), glossary, roles, screenshots (upload, caption, delete, client-side resize). Requirements and environments come first so they can be set up when the project is created. All AI modules read the active project's context.
 
 ### 4.3 Output language
 Global toggle EN/PL in the top bar, stored per user (localStorage is fine). Sent as `outputLanguage` with every AI request.
 
 ### 4.4 Confidential flag
-Project setting "Contains confidential data". When on: a visible badge, all AI actions disabled with an explanation tooltip, and server-side rejection (2.1 step 3). Manual features (editing, exports) still work.
+Project setting "Contains confidential data". When on: a visible badge, all AI actions disabled with an explanation tooltip, and server-side rejection (2.1 step 3). Manual features still work: every AI module that produces an artifact also offers manual entry ("Write manually" in Bug Report, "Add manually" in Scenarios), and editing, saving, copy and export work on manually entered content exactly as on generated content.
 
 ### 4.5 Settings
 AI connection status ("Test connection" calls a cheap `system.ping` task), today's usage from `llm_usage`, mock mode indicator, sign out.
@@ -100,17 +100,25 @@ Every module saves its results to its table; each module page shows recent items
 
 ## 5. Modules
 
+### 5.0 Requirements (stage 1)
+Requirements and user stories of the active project, the shared input for Scenarios, Coverage, Requirement Review and Regression.
+- Own page in the navigation (full list with key, title, description preview, linked test case count) and a compact list in the Project context editor.
+- Add / edit in a dialog: `key` (defaults to the next free `REQ-n`, computed in code; a Jira key can be typed instead; unique per project, case-insensitive), `title`, `body` (description and acceptance criteria).
+- Delete removes its `requirement_test_links` rows; the test cases stay.
+- Actions: "Generate scenarios" (opens 5.2 with this requirement preselected).
+- Requirements with zero linked test cases are flagged (same signal as 5.3).
+
 ### 5.1 Bug Report Polisher (stage 1)
-Input: raw notes (free text, any language), optional screenshots from project assets or new upload, optional environment (pick from project environments).
+Input: raw notes (free text, any language), optional screenshots from project assets or new upload, optional environment and device/browser (picked from the project context).
 Task `bug_report.polish` output: `title`, `steps[]`, `expected`, `actual`, `environment`, `severity`, `priority`, `notes_for_reporter[]` (missing info the tester should add).
-UI: editable fields after generation, "Copy as Markdown (Jira)" and "Copy as plain text", save.
+UI: editable fields after generation, "Copy as Markdown (Jira)" and "Copy as plain text", save. "Write manually" opens the same editor empty (prefilled with the chosen environment and device), with no AI call.
 Acceptance: title ≤ 120 chars, imperative-free factual style; steps numbered and reproducible; expected ≠ actual; missing info listed instead of invented.
 
 ### 5.2 Test Scenario Generator (stage 2)
 Input: user story / requirement text (or pick saved requirements), optional screenshots, chosen techniques (multi-select), depth (smoke / standard / thorough).
 Task `scenarios.generate` output: list of test cases (fields as in `test_cases`), each with `technique`, `type`, linked requirement keys, and a one-line rationale of how the technique was applied.
 Code, not LLM: when the user provides field rules (type, min, max, allowed values), BVA and equivalence partition values are computed in TypeScript and passed to the model as fixed input.
-UI: review list (accept / edit / discard per case), bulk approve, save to `test_cases`.
+UI: review list (accept / edit / discard per case), bulk approve, save to `test_cases`, copy accepted cases as Markdown (Jira). "Add manually" appends an empty case in edit mode (key = next free `TC-nnn` in the project, computed in code), with no AI call.
 
 ### 5.3 Coverage matrix (stage 2)
 Requirements × test cases. Shows per-requirement count, highlights uncovered requirements, filter by technique/type/status. Click to link/unlink.
@@ -151,7 +159,7 @@ Input: changelog / release notes / change description. Uses project test cases. 
 
 ## 6. UI
 
-- Layout: left sidebar (project switcher on top; nav: Project context, Bug Report, Scenarios, Coverage, Requirement Review, Test Code, Debug, API, Test Data, Regression, Settings). Not-yet-built modules visible but disabled with a "Stage N" badge.
+- Layout: left sidebar (project switcher on top; nav: Project context, Bug Report, Requirements, Scenarios, Coverage, Requirement Review, Test Code, Debug, API, Test Data, Regression, Settings). Not-yet-built modules visible but disabled with a "Stage N" badge.
 - Top bar: active project name, confidential badge, EN/PL output toggle, user menu.
 - Module page pattern: input panel (left) → output panel (right); stacked on mobile. Primary action button "Generate", loading state with cancel, results as editable cards, actions Save / Copy / Export.
 - Mobile: sidebar becomes a drawer; all modules usable on a 390 px wide screen.
@@ -184,16 +192,17 @@ Input: changelog / release notes / change description. Uses project test cases. 
 - [ ] **Stop. Owner reviews the prototype and requests changes. Iterate until approved.**
 
 ### Stage 1 — Foundation + Bug Report Polisher
-- [ ] Supabase migrations: `projects`, `project_assets`, `bug_reports`, `llm_usage`, RLS, storage bucket + policies.
+- [ ] Supabase migrations: `projects`, `project_assets`, `requirements`, `bug_reports`, `llm_usage`, RLS, storage bucket + policies.
 - [ ] Auth flow, protected routes.
-- [ ] Project context CRUD + screenshot upload.
+- [ ] Project context CRUD (incl. environments, devices) + screenshot upload.
+- [ ] Requirements (5.0): page + compact list in Project context.
 - [ ] Edge Function `llm`: auth + allowlist, task registry, confidential check, Gemini provider, Zod validation, retries, usage logging, limits, mock mode; tasks `system.ping`, `bug_report.polish`.
 - [ ] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
-- [ ] Bug Report Polisher module (5.1) with history.
+- [ ] Bug Report Polisher module (5.1) with history and manual entry.
 - [ ] Unit tests, E2E tests, CI workflows, README first version.
 
 ### Stage 2 — Scenarios, coverage, exports
-- [ ] `requirements`, `test_cases`, `requirement_test_links`; modules 5.2, 5.3, 5.4.
+- [ ] `test_cases`, `requirement_test_links`; modules 5.2 (incl. manual entry), 5.3, 5.4.
 
 ### Stage 3 — Requirement Reviewer
 - [ ] Module 5.5.
@@ -217,3 +226,6 @@ Input: changelog / release notes / change description. Uses project test cases. 
 - 2026-12-20 · Stage 0 mock API (`src/lib/mock-api.ts`) has the same async shape as the Stage 1 API; screens use TanStack Query hooks from `src/lib/queries.ts`. · Stage 1 swaps the query functions, not the screens.
 - 2026-12-20 · CI from Stage 0: lint, typecheck, unit tests, build. E2E (pytest-playwright) is added in Stage 1. · Approved by the owner.
 - 2026-12-20 · Prototype hooks: any email signs in; raw notes containing `#fail` show the invalid-output error path. · Lets the owner review the error and retry UI before a real backend exists.
+- 2026-12-20 · Requirements get their own page and a section in Project context (new 5.0), and move to Stage 1. · Owner: requirements must be definable when a project is set up, not only through the Reviewer.
+- 2026-12-20 · Projects get a `devices` list; environments and devices are picked in Bug Report. · Owner: environments and devices belong to the project context.
+- 2026-12-20 · Manual entry in every AI module that produces an artifact. · Owner: in a confidential project nothing could be written or exported, which contradicted 4.4.

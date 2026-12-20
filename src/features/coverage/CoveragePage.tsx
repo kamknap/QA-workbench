@@ -2,7 +2,13 @@ import { Circle, CircleDot } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useActiveProject } from "@/app/providers/active-project"
 import { EmptyState, PageHeader } from "@/components/ModuleLayout"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { buildCoverage, filterTestCases, toggleLink, type CoverageFilter } from "@/lib/coverage"
 import { useLinks, useRequirements, useSetLinks, useTestCases } from "@/lib/queries"
@@ -64,7 +70,10 @@ export function CoveragePage() {
   })
 
   const visible = useMemo(() => filterTestCases(testCases, filter), [testCases, filter])
-  const rows = useMemo(() => buildCoverage(requirements, visible, links), [requirements, visible, links])
+  const rows = useMemo(
+    () => buildCoverage(requirements, visible, links),
+    [requirements, visible, links],
+  )
   const uncovered = rows.filter((r) => r.count === 0).length
 
   if (!project) return null
@@ -107,7 +116,9 @@ export function CoveragePage() {
           </div>
           <div>
             <dt className="text-[11px] text-muted-foreground uppercase">Uncovered</dt>
-            <dd className={cn("font-mono font-medium", uncovered > 0 && "text-sev-critical")}>{uncovered}</dd>
+            <dd className={cn("font-mono font-medium", uncovered > 0 && "text-sev-critical")}>
+              {uncovered}
+            </dd>
           </div>
           <div>
             <dt className="text-[11px] text-muted-foreground uppercase">Test cases</dt>
@@ -126,7 +137,10 @@ export function CoveragePage() {
             <caption className="sr-only">Coverage of requirements by test cases</caption>
             <thead>
               <tr className="border-b">
-                <th scope="col" className="sticky left-0 z-10 min-w-52 bg-card px-3 py-2 text-left font-medium">
+                <th
+                  scope="col"
+                  className="sticky left-0 z-10 min-w-52 bg-card px-3 py-2 text-left font-medium"
+                >
                   Requirement
                 </th>
                 <th scope="col" className="px-2 py-2 text-center font-medium">
@@ -137,7 +151,9 @@ export function CoveragePage() {
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <span tabIndex={0} className="grid justify-items-center gap-0.5">
-                          <span className="font-mono text-[11px] font-medium">{tc.key.replace("TC-", "")}</span>
+                          <span className="font-mono text-[11px] font-medium">
+                            {tc.key.replace("TC-", "")}
+                          </span>
                           <span className="font-mono text-[10px] text-muted-foreground">
                             {TECHNIQUE_SHORT[tc.technique]}
                           </span>
@@ -166,7 +182,9 @@ export function CoveragePage() {
                       count === 0 && "bg-[color-mix(in_oklch,var(--card),var(--sev-critical)_6%)]",
                     )}
                   >
-                    <span className="mr-1.5 font-mono text-[11px] font-medium text-muted-foreground">{r.key}</span>
+                    <span className="mr-1.5 font-mono text-[11px] font-medium text-muted-foreground">
+                      {r.key}
+                    </span>
                     <span>{r.title}</span>
                     {count === 0 && (
                       <span className="ml-2 rounded border border-sev-critical/40 px-1 py-px text-[10px] font-medium text-sev-critical">
@@ -190,7 +208,10 @@ export function CoveragePage() {
                           {linked ? (
                             <CircleDot className="size-4 text-primary" aria-hidden />
                           ) : (
-                            <Circle className="size-3 text-border group-hover:text-muted-foreground" aria-hidden />
+                            <Circle
+                              className="size-3 text-border group-hover:text-muted-foreground"
+                              aria-hidden
+                            />
                           )}
                         </button>
                       </td>
