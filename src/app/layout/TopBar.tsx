@@ -28,7 +28,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const navigate = useNavigate()
 
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur md:px-5">
+    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-chrome px-3 md:px-3">
       <Button
         variant="ghost"
         size="icon"

@@ -13,7 +13,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-[22px] leading-tight font-normal tracking-tight">{title}</h1>
         {description && <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -53,23 +53,53 @@ export function Panel({
   actions,
   children,
   className,
+  gutter,
   ...rest
 }: {
   title?: ReactNode
   actions?: ReactNode
   children: ReactNode
   className?: string
+  /** Notebook-style run marker shown left of the cell on wide screens. */
+  gutter?: ReactNode
 } & React.ComponentProps<"div">) {
-  return (
-    <div className={cn("rounded-lg border bg-card", className)} {...rest}>
+  const cell = (
+    <div
+      className={cn("min-w-0 rounded-lg border bg-card", !gutter && className)}
+      {...(gutter ? {} : rest)}
+    >
       {(title || actions) && (
         <div className="flex min-h-10 items-center justify-between gap-2 border-b px-3 py-1.5">
-          {title && <h2 className="text-[13px] font-semibold">{title}</h2>}
+          {title && <h2 className="text-[13px] font-medium">{title}</h2>}
           {actions && <div className="flex items-center gap-1">{actions}</div>}
         </div>
       )}
       <div className="p-3">{children}</div>
     </div>
+  )
+  if (!gutter) return cell
+  return (
+    <div className={cn("grid gap-2 md:grid-cols-[2.25rem_minmax(0,1fr)]", className)} {...rest}>
+      <div className="hidden pt-2.5 text-right font-mono text-[12px] text-gutter md:block">
+        {gutter}
+      </div>
+      {cell}
+    </div>
+  )
+}
+
+/** `[ ]` before the first run, `[*]` while running, `[n]` after the n-th run. */
+export function RunMarker({ running, runs }: { running: boolean; runs: number }) {
+  const label = running ? "Running" : runs ? `Run ${runs} times` : "Not run yet"
+  return (
+    <span
+      aria-label={label}
+      title={label}
+      data-testid="run-marker"
+      className={cn(running && "text-primary")}
+    >
+      [{running ? "*" : runs || "\u00a0"}]
+    </span>
   )
 }
 

@@ -8,7 +8,7 @@ import { ProjectSwitcher } from "./ProjectSwitcher"
 function Item({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
   const Icon = item.icon
   const base =
-    "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors"
+    "flex h-8 items-center gap-2.5 rounded-full px-3 text-[13px] font-medium transition-colors"
   if (item.disabled) {
     return (
       <Tooltip>
@@ -42,7 +42,7 @@ function Item({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) 
         cn(
           base,
           isActive
-            ? "bg-sidebar-accent text-foreground"
+            ? "bg-sidebar-accent text-accent-foreground"
             : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
         )
       }
@@ -59,14 +59,12 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col gap-3 p-3">
       <div className="flex items-center gap-2 px-1 pt-1 pb-1">
         <img src="/favicon.svg" alt="" className="size-5" />
-        <span className="text-[13px] font-semibold tracking-tight">QA Workbench</span>
+        <span className="text-[15px] font-medium">QA Workbench</span>
       </div>
       <ProjectSwitcher onNavigate={onNavigate} />
       <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
         <Item item={projectNavItem(project?.id)} onNavigate={onNavigate} />
-        <p className="mt-3 mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-          Modules
-        </p>
+        <div role="separator" className="mx-2.5 my-2 border-t border-sidebar-border" />
         {moduleNav.map((item) => (
           <Item key={item.to} item={item} onNavigate={onNavigate} />
         ))}

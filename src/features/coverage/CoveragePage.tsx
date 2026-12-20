@@ -36,7 +36,7 @@ function FilterSelect({
 }) {
   return (
     <div className="grid gap-1">
-      <label htmlFor={id} className="text-[11px] font-medium text-muted-foreground uppercase">
+      <label htmlFor={id} className="text-[12px] font-medium text-muted-foreground">
         {label}
       </label>
       <Select value={value} onValueChange={onChange}>
@@ -109,19 +109,19 @@ export function CoveragePage() {
         />
         <dl className="ml-auto flex gap-4 text-[13px]" data-testid="coverage-summary">
           <div>
-            <dt className="text-[11px] text-muted-foreground uppercase">Covered</dt>
+            <dt className="text-[12px] text-muted-foreground">Covered</dt>
             <dd className="font-mono font-medium">
               {rows.length - uncovered}/{rows.length}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] text-muted-foreground uppercase">Uncovered</dt>
+            <dt className="text-[12px] text-muted-foreground">Uncovered</dt>
             <dd className={cn("font-mono font-medium", uncovered > 0 && "text-sev-critical")}>
               {uncovered}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] text-muted-foreground uppercase">Test cases</dt>
+            <dt className="text-[12px] text-muted-foreground">Test cases</dt>
             <dd className="font-mono font-medium">{visible.length}</dd>
           </div>
         </dl>

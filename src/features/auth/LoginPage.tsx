@@ -33,7 +33,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
           <img src="/favicon.svg" alt="" className="size-7" />
-          <span className="text-lg font-semibold tracking-tight">QA Workbench</span>
+          <span className="text-xl font-normal">QA Workbench</span>
         </div>
         <form
           onSubmit={submit}

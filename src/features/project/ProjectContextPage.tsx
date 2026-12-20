@@ -217,6 +217,10 @@ function ProjectEditor({ project }: { project: Project }) {
                   Turns off every AI action for this project, in the UI and on the server. Editing
                   and exports keep working.
                 </p>
+                <p className="text-[13px] text-muted-foreground" data-testid="free-tier-note">
+                  On the Gemini free tier Google may use what you send to improve its products. Keep
+                  personal data, credentials and client secrets out of every project.
+                </p>
               </div>
               <Switch
                 id="confidential"
