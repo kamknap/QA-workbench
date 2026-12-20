@@ -15,8 +15,8 @@ The full specification is in `docs/SPEC.md`. Read it before any task. It is the 
 
 ## Stack
 
-- Frontend: React + TypeScript (strict) + Vite, React Router, TanStack Query, Tailwind CSS + shadcn/ui, Zod, supabase-js. Use current stable versions.
-- Hosting: Cloudflare Pages (Git integration, preview deployment per branch/PR). SPA fallback via `public/_redirects` (`/* /index.html 200`).
+- Frontend: React + TypeScript (strict; 6.0.x until typescript-eslint supports 7) + Vite, React Router, TanStack Query, Tailwind CSS + shadcn/ui, Zod, supabase-js. Use current stable versions.
+- Hosting: Cloudflare Workers with static assets (Workers Builds Git integration: build `npm run build`, deploy `npx wrangler deploy`; preview builds per branch/PR). SPA fallback via `wrangler.jsonc` (`assets.not_found_handling: "single-page-application"`).
 - Backend: Supabase (free plan) — Auth (email login, sign-ups disabled), Postgres with RLS, Storage (private bucket), Edge Functions (Deno).
 - AI: Google Gemini API, called **only** from the Supabase Edge Function `llm`. The browser never sees the API key.
 - Generated test code and this repo's own E2E tests: Python (pytest, pytest-playwright).

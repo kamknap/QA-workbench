@@ -1,0 +1,277 @@
+import { CheckCheck, ListChecks, Save } from "lucide-react"
+import { useState } from "react"
+import { Link, useNavigate } from "react-router"
+import { toast } from "sonner"
+import { useActiveProject } from "@/app/providers/active-project"
+import { useOutputLanguage } from "@/app/providers/language"
+import { AiActionButton } from "@/components/AiActionButton"
+import { ConfidentialNotice } from "@/components/ConfidentialNotice"
+import { GenerateError, GeneratingState } from "@/components/GeneratingState"
+import { EmptyState, ModuleLayout, PageHeader, Panel } from "@/components/ModuleLayout"
+import { useGenerate } from "@/components/useGenerate"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { api } from "@/lib/mock-api"
+import { useRequirements, useSaveTestCases } from "@/lib/queries"
+import { TECHNIQUE_LABELS, techniqueSchema, type Technique, type TestCase } from "@/lib/schemas"
+import { mockScenarioInput } from "@/mocks/test-cases"
+import { FieldRules, type FieldRule } from "./FieldRules"
+import { ScenarioCard, type Decision } from "./ScenarioCard"
+
+type Depth = "smoke" | "standard" | "thorough"
+
+export function ScenariosPage() {
+  const { project } = useActiveProject()
+  const { lang } = useOutputLanguage()
+  const { data: requirements = [] } = useRequirements(project?.id ?? "")
+  const [source, setSource] = useState<"text" | "saved">("text")
+  const [text, setText] = useState(mockScenarioInput)
+  const [reqIds, setReqIds] = useState<string[]>(["r-2"])
+  const [techniques, setTechniques] = useState<Technique[]>([
+    "boundary_value_analysis",
+    "equivalence_partitioning",
+    "state_transition",
+    "error_guessing",
+  ])
+  const [depth, setDepth] = useState<Depth>("standard")
+  const [rules, setRules] = useState<FieldRule[]>([{ name: "Quantity", min: "1", max: "10" }])
+  const [decisions, setDecisions] = useState<Record<string, Decision>>({})
+  const gen = useGenerate((_input: string, signal: AbortSignal) =>
+    api.generateScenarios(_input, signal),
+  )
+  const save = useSaveTestCases(project?.id ?? "")
+  const navigate = useNavigate()
+
+  if (!project) return null
+
+  const cases = gen.state.status === "success" ? gen.state.data : []
+  const decisionOf = (id: string): Decision => decisions[id] ?? "pending"
+  const accepted = cases.filter((c) => decisionOf(c.id) === "accepted")
+  const pending = cases.filter((c) => decisionOf(c.id) === "pending")
+  const canGenerate =
+    (source === "text" ? text.trim() !== "" : reqIds.length > 0) && techniques.length > 0
+
+  const generate = async () => {
+    setDecisions({})
+    await gen.run(text)
+  }
+
+  const updateCase = (tc: TestCase) => gen.set(cases.map((c) => (c.id === tc.id ? tc : c)))
+
+  const saveAccepted = () =>
+    save.mutate(
+      accepted.map((c) => ({ ...c, status: "approved" as const })),
+      {
+        onSuccess: (n) => {
+          toast.success(`${n} test cases saved`, {
+            action: { label: "Open coverage", onClick: () => navigate("/coverage") },
+          })
+          gen.reset()
+          setDecisions({})
+        },
+      },
+    )
+
+  return (
+    <div className="grid gap-4">
+      <PageHeader
+        title="Test Scenario Generator"
+        description="Generate test cases with ISTQB techniques, then review them one by one."
+      />
+      <ModuleLayout
+        input={
+          <Panel title="Input">
+            <div className="grid gap-4">
+              <ConfidentialNotice />
+              <Tabs value={source} onValueChange={(v) => setSource(v as "text" | "saved")}>
+                <TabsList className="w-full">
+                  <TabsTrigger value="text">Paste text</TabsTrigger>
+                  <TabsTrigger value="saved">Saved requirements</TabsTrigger>
+                </TabsList>
+                <TabsContent value="text" className="mt-2">
+                  <Label htmlFor="story" className="sr-only">
+                    User story or requirement
+                  </Label>
+                  <Textarea
+                    id="story"
+                    rows={5}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    placeholder="As a … I want … so that …"
+                    data-testid="story-input"
+                  />
+                </TabsContent>
+                <TabsContent value="saved" className="mt-2">
+                  <ul className="grid gap-1 rounded-md border p-1" aria-label="Saved requirements">
+                    {requirements.map((r) => (
+                      <li key={r.id}>
+                        <label className="flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-muted">
+                          <Checkbox
+                            checked={reqIds.includes(r.id)}
+                            onCheckedChange={(v) =>
+                              setReqIds((ids) =>
+                                v ? [...ids, r.id] : ids.filter((x) => x !== r.id),
+                              )
+                            }
+                            className="mt-0.5"
+                          />
+                          <span className="grid gap-0.5">
+                            <span className="text-[13px]">
+                              <span className="mr-1.5 font-mono text-[11px] text-muted-foreground">
+                                {r.key}
+                              </span>
+                              {r.title}
+                            </span>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </TabsContent>
+              </Tabs>
+
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Techniques</legend>
+                <div className="grid gap-1.5 sm:grid-cols-2" data-testid="techniques">
+                  {techniqueSchema.options
+                    .filter((t) => t !== "other")
+                    .map((t) => (
+                      <label key={t} className="flex cursor-pointer items-center gap-2 text-[13px]">
+                        <Checkbox
+                          checked={techniques.includes(t)}
+                          onCheckedChange={(v) =>
+                            setTechniques((ts) => (v ? [...ts, t] : ts.filter((x) => x !== t)))
+                          }
+                        />
+                        {TECHNIQUE_LABELS[t]}
+                      </label>
+                    ))}
+                </div>
+              </fieldset>
+
+              <div className="grid gap-1.5">
+                <span id="depth-label" className="text-sm font-medium">
+                  Depth
+                </span>
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  value={depth}
+                  onValueChange={(v) => v && setDepth(v as Depth)}
+                  aria-labelledby="depth-label"
+                  className="w-full"
+                  data-testid="depth"
+                >
+                  <ToggleGroupItem value="smoke" className="flex-1">
+                    Smoke
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="standard" className="flex-1">
+                    Standard
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="thorough" className="flex-1">
+                    Thorough
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">
+                  Field rules <span className="font-normal text-muted-foreground">(optional)</span>
+                </legend>
+                <FieldRules rules={rules} onChange={setRules} />
+              </fieldset>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-muted-foreground">
+                  Output language: <span className="font-mono uppercase">{lang}</span>
+                </span>
+                <AiActionButton
+                  onClick={generate}
+                  disabled={!canGenerate || gen.state.status === "loading"}
+                  data-testid="generate"
+                >
+                  Generate
+                </AiActionButton>
+              </div>
+            </div>
+          </Panel>
+        }
+        output={
+          <>
+            {gen.state.status === "idle" && (
+              <EmptyState
+                icon={<ListChecks />}
+                title="No scenarios yet"
+                data-testid="scenarios-empty"
+              >
+                Describe the feature, pick techniques and press Generate. Saved cases appear in{" "}
+                <Link to="/coverage" className="text-primary underline-offset-2 hover:underline">
+                  Coverage
+                </Link>
+                .
+              </EmptyState>
+            )}
+            {gen.state.status === "loading" && (
+              <GeneratingState label="Generating test cases…" onCancel={gen.cancel} />
+            )}
+            {gen.state.status === "error" && (
+              <GenerateError message={gen.state.message} onRetry={generate} />
+            )}
+            {cases.length > 0 && (
+              <div className="grid gap-3" data-testid="scenario-review">
+                <div className="sticky top-12 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background/95 px-3 py-2 backdrop-blur">
+                  <p className="text-[13px]" aria-live="polite" data-testid="review-summary">
+                    <span className="font-medium">{cases.length} cases</span>
+                    <span className="text-muted-foreground">
+                      {" "}
+                      · {accepted.length} accepted · {pending.length} to review
+                    </span>
+                  </p>
+                  <div className="flex gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={pending.length === 0}
+                      onClick={() =>
+                        setDecisions((d) => ({
+                          ...d,
+                          ...Object.fromEntries(pending.map((c) => [c.id, "accepted" as const])),
+                        }))
+                      }
+                      data-testid="approve-all"
+                    >
+                      <CheckCheck /> Approve all
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={accepted.length === 0 || save.isPending}
+                      onClick={saveAccepted}
+                      data-testid="save-test-cases"
+                    >
+                      <Save /> Save {accepted.length || ""}
+                    </Button>
+                  </div>
+                </div>
+                <ul className="grid gap-2">
+                  {cases.map((tc) => (
+                    <ScenarioCard
+                      key={tc.id}
+                      tc={tc}
+                      decision={decisionOf(tc.id)}
+                      onDecide={(d) => setDecisions((s) => ({ ...s, [tc.id]: d }))}
+                      onChange={updateCase}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        }
+      />
+    </div>
+  )
+}
