@@ -219,7 +219,7 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] Requirements (5.0): page + compact list in Project context.
 - [x] Edge Function `llm`: auth + allowlist, task registry, confidential check, Gemini provider, Zod validation, retries, usage logging, limits, mock mode; tasks `system.ping`, `bug_report.polish`.
 - [x] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
-- [ ] Bug Report Polisher module (5.1) with history and manual entry.
+- [x] Bug Report Polisher module (5.1) with history and manual entry.
 - [ ] Unit tests, E2E tests, CI workflows, README first version.
 
 ### Stage 2 — Scenarios, coverage, exports
@@ -268,3 +268,4 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-20 · The function's pipeline lives in `handler.ts` behind small interfaces (auth, RLS data access, provider, clock); `index.ts` only wires Supabase and Gemini. 19 Deno tests cover auth, allowlist, unknown task, confidential, limits, invalid-output retry, 429/503 backoff, images and prompt-injection wrapping. · The pipeline is testable without Supabase or Gemini.
 - 2026-12-20 · No `VITE_LLM_MOCK`: the client learns mock mode from `usage.mock` in the function's answer. Optional `VITE_LLM_URL` points the client at a function running outside Supabase (local development). · One source of truth for mock mode.
 - 2026-12-20 · `deploy-supabase.yml` runs `supabase db push` and `supabase functions deploy llm` on merges to `main` touching `supabase/`, and skips with a notice until the repo secrets exist. `deno.lock` is not committed. · The hosted edge runtime is older than local Deno and may not read a newer lockfile.
+- 2026-12-20 · Saved bug reports keep `asset_ids`, `generated` (model vs manual) and the Jira Markdown in the output language. Reopening a report from history and saving updates that row; Duplicate and new generations insert a new one. Only the title is required to save, so manual entries can be partial. · Matches 4.4 and 4.6 without a separate draft table.

@@ -40,6 +40,7 @@ export const pl: Messages<typeof en> = {
   "br.textLabel": "Tekst",
   "br.title": "Redakcja raportów błędów",
   "br.titleLabel": "Tytuł",
+  "br.titleRequired": "Dodaj tytuł przed zapisaniem.",
   "br.writeManually": "Napisz ręcznie",
   "br.yourNotes": "Twoje notatki",
   "card.accept": "Akceptuj {key}",

@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { api } from "@/lib/api"
+import { api, type SaveBugReport } from "@/lib/api"
 import { api as prototypeApi } from "@/lib/prototype-api"
 import type {
-  BugReportDraft,
   Project,
   ProjectAsset,
   Requirement,
@@ -88,8 +87,8 @@ export const useBugReports = (pid: string) =>
 export function useSaveBugReport(pid: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (v: { rawNotes: string; draft: BugReportDraft }) =>
-      api.saveBugReport(pid, v.rawNotes, v.draft),
+    mutationFn: (v: Omit<SaveBugReport, "projectId">) =>
+      api.saveBugReport({ ...v, projectId: pid }),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.bugReports(pid) }),
   })
 }

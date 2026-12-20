@@ -30,6 +30,18 @@ export const SCREENSHOT_BUCKET = "screenshots"
 /** Signed URLs for screenshots live this long (seconds). */
 const SIGNED_URL_TTL = 60 * 60
 
+export interface SaveBugReport {
+  id?: string
+  projectId: string
+  rawNotes: string
+  draft: BugReportDraft
+  assetIds: string[]
+  /** True when the content came from the model, false for manual entry. */
+  generated: boolean
+  /** Jira Markdown in the output language, kept with the row for exports. */
+  markdown: string
+}
+
 /** A requirement key that another requirement of the project already uses. */
 export class KeyTakenError extends Error {
   constructor(public key: string) {
@@ -86,6 +98,8 @@ export function bugReportFromRow(r: BugReportRow): BugReport {
     severity: r.severity,
     priority: r.priority,
     notesForReporter: r.notes_for_reporter,
+    assetIds: r.asset_ids,
+    generated: r.generated,
     createdAt: r.created_at,
   })
 }
@@ -237,31 +251,29 @@ export const api = {
         .limit(50),
     ).map(bugReportFromRow),
 
-  saveBugReport: async (
-    projectId: string,
-    rawNotes: string,
-    draft: BugReportDraft,
-  ): Promise<BugReport> =>
-    bugReportFromRow(
-      check(
-        await supabase
-          .from("bug_reports")
-          .insert({
-            project_id: projectId,
-            raw_notes: rawNotes,
-            title: draft.title,
-            steps: draft.steps,
-            expected: draft.expected,
-            actual: draft.actual,
-            environment: draft.environment,
-            severity: draft.severity,
-            priority: draft.priority,
-            notes_for_reporter: draft.notesForReporter,
-          })
-          .select()
-          .single(),
-      ),
-    ),
+  /** Inserts a new report, or updates it when `id` is given (reopened from history). */
+  saveBugReport: async (v: SaveBugReport): Promise<BugReport> => {
+    const values = {
+      project_id: v.projectId,
+      raw_notes: v.rawNotes,
+      title: v.draft.title.trim(),
+      steps: v.draft.steps.map((s) => s.trim()).filter(Boolean),
+      expected: v.draft.expected,
+      actual: v.draft.actual,
+      environment: v.draft.environment,
+      severity: v.draft.severity,
+      priority: v.draft.priority,
+      notes_for_reporter: v.draft.notesForReporter,
+      asset_ids: v.assetIds,
+      generated: v.generated,
+      markdown: v.markdown,
+    }
+    const table = supabase.from("bug_reports")
+    const res = v.id
+      ? await table.update(values).eq("id", v.id).select().single()
+      : await table.insert(values).select().single()
+    return bugReportFromRow(check(res))
+  },
 
   deleteBugReport: async (id: string): Promise<void> => {
     check(await supabase.from("bug_reports").delete().eq("id", id))

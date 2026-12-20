@@ -37,6 +37,7 @@ export const en = {
   "br.textLabel": "Text",
   "br.title": "Bug Report Polisher",
   "br.titleLabel": "Title",
+  "br.titleRequired": "Add a title before saving.",
   "br.writeManually": "Write manually",
   "br.yourNotes": "Your notes",
   "card.accept": "Accept {key}",

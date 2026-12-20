@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { bugReportToJiraMarkdown } from "@/lib/format/bug-report"
 import { callLlm } from "@/lib/llm"
 import { useAssets, useSaveBugReport } from "@/lib/queries"
 import type { BugReport, BugReportDraft } from "@/lib/schemas"
@@ -42,6 +43,11 @@ export function BugReportPage() {
   const [env, setEnv] = useState<string>(NO_ENV)
   const [device, setDevice] = useState<string>(NO_ENV)
   const [selected, setSelected] = useState<string[]>([])
+  /** The saved row the editor shows (null for a new report) and where its content came from. */
+  const [origin, setOrigin] = useState<{ savedId: string | null; generated: boolean }>({
+    savedId: null,
+    generated: true,
+  })
   const gen = useGenerate(
     async (raw: string, outputLanguage: "en" | "pl", signal: AbortSignal) =>
       (
@@ -65,10 +71,39 @@ export function BugReportPage() {
   if (!project) return isLoading ? null : <NoProjectState />
 
   const draft = gen.state.status === "success" ? gen.state.data : null
-  const generate = () => gen.run(notes, lang)
+  const generate = () => {
+    setOrigin({ savedId: null, generated: true })
+    void gen.run(notes, lang)
+  }
+
+  const onSave = () => {
+    if (!draft) return
+    if (!draft.title.trim()) {
+      toast.error(t("br.titleRequired"))
+      return
+    }
+    save.mutate(
+      {
+        id: origin.savedId ?? undefined,
+        rawNotes: notes,
+        draft,
+        assetIds: selected,
+        generated: origin.generated,
+        markdown: bugReportToJiraMarkdown(draft, lang),
+      },
+      {
+        onSuccess: (saved) => {
+          setOrigin((o) => ({ ...o, savedId: saved.id }))
+          toast.success(t("br.saved"))
+        },
+        onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
+      },
+    )
+  }
 
   /** Manual entry works for confidential projects too (SPEC 4.4). */
   const writeManually = () => {
+    setOrigin({ savedId: null, generated: false })
     const envDetails = project.environments.find((e) => e.name === env)
     const deviceDetails = project.devices.find((d) => d.name === device)
     gen.set({
@@ -90,8 +125,19 @@ export function BugReportPage() {
 
   const openFromHistory = (r: BugReport, copy = false) => {
     setNotes(r.rawNotes)
-    const d: BugReportDraft = { ...r }
-    gen.set(copy ? { ...d, title: `${d.title} ${t("br.copySuffix")}` } : d)
+    setSelected(r.assetIds.filter((id) => assets.some((a) => a.id === id)))
+    setOrigin({ savedId: copy ? null : r.id, generated: r.generated })
+    const d: BugReportDraft = {
+      title: r.title,
+      steps: r.steps.length ? r.steps : [""],
+      expected: r.expected,
+      actual: r.actual,
+      environment: r.environment,
+      severity: r.severity,
+      priority: r.priority,
+      notesForReporter: r.notesForReporter,
+    }
+    gen.set(copy ? { ...d, title: `${d.title} ${t("br.copySuffix")}`.slice(0, 120) } : d)
   }
 
   return (
@@ -238,6 +284,9 @@ export function BugReportPage() {
                 projectId={project.id}
                 onOpen={(r) => openFromHistory(r)}
                 onDuplicate={(r) => openFromHistory(r, true)}
+                onDeleted={(id) =>
+                  setOrigin((o) => (o.savedId === id ? { ...o, savedId: null } : o))
+                }
               />
             </div>
           </>
@@ -260,12 +309,7 @@ export function BugReportPage() {
                 value={draft}
                 onChange={gen.set}
                 saving={save.isPending}
-                onSave={() =>
-                  save.mutate(
-                    { rawNotes: notes, draft },
-                    { onSuccess: () => toast.success(t("br.saved")) },
-                  )
-                }
+                onSave={onSave}
               />
             )}
             <div className="lg:hidden">
@@ -273,6 +317,9 @@ export function BugReportPage() {
                 projectId={project.id}
                 onOpen={(r) => openFromHistory(r)}
                 onDuplicate={(r) => openFromHistory(r, true)}
+                onDeleted={(id) =>
+                  setOrigin((o) => (o.savedId === id ? { ...o, savedId: null } : o))
+                }
               />
             </div>
           </>

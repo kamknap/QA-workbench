@@ -17,10 +17,12 @@ export function BugReportHistory({
   projectId,
   onOpen,
   onDuplicate,
+  onDeleted,
 }: {
   projectId: string
   onOpen: (r: BugReport) => void
   onDuplicate: (r: BugReport) => void
+  onDeleted?: (id: string) => void
 }) {
   const { data = [], isLoading } = useBugReports(projectId)
   const del = useDeleteBugReport(projectId)
@@ -77,7 +79,13 @@ export function BugReportHistory({
                   <DropdownMenuItem
                     variant="destructive"
                     onSelect={() =>
-                      del.mutate(r.id, { onSuccess: () => toast.success(t("br.deleted")) })
+                      del.mutate(r.id, {
+                        onSuccess: () => {
+                          onDeleted?.(r.id)
+                          toast.success(t("br.deleted"))
+                        },
+                        onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
+                      })
                     }
                   >
                     <Trash2 /> {t("common.delete")}

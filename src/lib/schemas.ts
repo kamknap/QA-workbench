@@ -42,12 +42,26 @@ export {
   type Priority,
   type Severity,
 } from "@shared/tasks.ts"
-import { bugReportDraftSchema, prioritySchema } from "@shared/tasks.ts"
+import { prioritySchema, severitySchema } from "@shared/tasks.ts"
 
-export const bugReportSchema = bugReportDraftSchema.extend({
+/**
+ * A saved report. Looser than the model output: manual entries may leave fields
+ * empty (SPEC 4.4), only the title is required.
+ */
+export const bugReportSchema = z.object({
   id: z.string(),
   projectId: z.string(),
   rawNotes: z.string(),
+  title: z.string().min(1).max(120),
+  steps: z.array(z.string()),
+  expected: z.string(),
+  actual: z.string(),
+  environment: z.string(),
+  severity: severitySchema,
+  priority: prioritySchema,
+  notesForReporter: z.array(z.string()),
+  assetIds: z.array(z.string()).default([]),
+  generated: z.boolean().default(false),
   createdAt: z.string(),
 })
 export type BugReport = z.infer<typeof bugReportSchema>
