@@ -1,4 +1,5 @@
 import { AlertTriangle, Plus, Save, X } from "lucide-react"
+import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { CopyButton } from "@/components/CopyButton"
 import { Panel } from "@/components/ModuleLayout"
 import { Button } from "@/components/ui/button"
@@ -35,6 +36,8 @@ export function BugReportEditor({
   onSave: () => void
   saving: boolean
 }) {
+  const { t } = useI18n()
+  const { lang: out } = useOutputLanguage()
   const set = <K extends keyof BugReportDraft>(k: K, v: BugReportDraft[K]) =>
     onChange({ ...value, [k]: v })
   const setStep = (i: number, s: string) =>
@@ -53,7 +56,7 @@ export function BugReportEditor({
         >
           <p className="flex items-center gap-1.5 text-[13px] font-medium">
             <AlertTriangle className="size-3.5 text-warn" aria-hidden />
-            Missing information: add before filing
+            {t("br.missingInfo")}
           </p>
           <ul className="ml-5 list-disc text-[13px] text-muted-foreground">
             {value.notesForReporter.map((n) => (
@@ -64,23 +67,23 @@ export function BugReportEditor({
       )}
 
       <Panel
-        title="Bug report"
+        title={t("br.report")}
         actions={
           <>
             <CopyButton
               label="Jira"
-              aria-label="Copy as Markdown (Jira)"
-              getText={() => bugReportToJiraMarkdown(value)}
+              aria-label={t("br.copyJira")}
+              getText={() => bugReportToJiraMarkdown(value, out)}
               data-testid="copy-jira"
             />
             <CopyButton
-              label="Text"
-              aria-label="Copy as plain text"
-              getText={() => bugReportToPlainText(value)}
+              label={t("br.textLabel")}
+              aria-label={t("br.copyText")}
+              getText={() => bugReportToPlainText(value, out)}
               data-testid="copy-text"
             />
             <Button size="sm" onClick={onSave} disabled={saving} data-testid="save-bug-report">
-              <Save aria-hidden /> Save
+              <Save aria-hidden /> {t("common.save")}
             </Button>
           </>
         }
@@ -88,7 +91,7 @@ export function BugReportEditor({
         <div className="grid gap-4">
           <div className="grid gap-1.5">
             <div className="flex items-baseline justify-between">
-              <Label htmlFor="br-title">Title</Label>
+              <Label htmlFor="br-title">{t("br.titleLabel")}</Label>
               <span
                 className={cn(
                   "font-mono text-[11px] text-muted-foreground",
@@ -109,7 +112,7 @@ export function BugReportEditor({
           </div>
 
           <fieldset className="grid gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">Steps to reproduce</legend>
+            <legend className="mb-1.5 text-sm font-medium">{t("br.steps")}</legend>
             <ol className="grid gap-1.5" data-testid="steps-list">
               {value.steps.map((s, i) => (
                 <li key={i} className="flex items-center gap-1.5">
@@ -117,14 +120,14 @@ export function BugReportEditor({
                     {i + 1}.
                   </span>
                   <Input
-                    aria-label={`Step ${i + 1}`}
+                    aria-label={t("br.step", { n: i + 1 })}
                     value={s}
                     onChange={(e) => setStep(i, e.target.value)}
                   />
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Remove step ${i + 1}`}
+                    aria-label={t("br.removeStep", { n: i + 1 })}
                     disabled={value.steps.length === 1}
                     onClick={() =>
                       set(
@@ -141,14 +144,14 @@ export function BugReportEditor({
             </ol>
             <div className="pl-5">
               <Button variant="ghost" size="sm" onClick={() => set("steps", [...value.steps, ""])}>
-                <Plus aria-hidden /> Add step
+                <Plus aria-hidden /> {t("br.addStep")}
               </Button>
             </div>
           </fieldset>
 
           <div className="grid gap-3 md:grid-cols-2">
             <div className="grid gap-1.5">
-              <Label htmlFor="br-expected">Expected result</Label>
+              <Label htmlFor="br-expected">{t("br.expected")}</Label>
               <Textarea
                 id="br-expected"
                 rows={3}
@@ -157,7 +160,7 @@ export function BugReportEditor({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="br-actual">Actual result</Label>
+              <Label htmlFor="br-actual">{t("br.actual")}</Label>
               <Textarea
                 id="br-actual"
                 rows={3}
@@ -169,7 +172,7 @@ export function BugReportEditor({
 
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_9rem]">
             <div className="grid gap-1.5">
-              <Label htmlFor="br-env">Environment</Label>
+              <Label htmlFor="br-env">{t("br.environment")}</Label>
               <Input
                 id="br-env"
                 value={value.environment}
@@ -177,38 +180,30 @@ export function BugReportEditor({
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="br-severity">Severity</Label>
+              <Label htmlFor="br-severity">{t("br.severity")}</Label>
               <Select value={value.severity} onValueChange={(v) => set("severity", v as Severity)}>
-                <SelectTrigger
-                  id="br-severity"
-                  className="w-full capitalize"
-                  data-testid="severity"
-                >
+                <SelectTrigger id="br-severity" className="w-full" data-testid="severity">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {severitySchema.options.map((s) => (
-                    <SelectItem key={s} value={s} className="capitalize">
-                      {s}
+                    <SelectItem key={s} value={s}>
+                      {t(`severity.${s}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="br-priority">Priority</Label>
+              <Label htmlFor="br-priority">{t("br.priority")}</Label>
               <Select value={value.priority} onValueChange={(v) => set("priority", v as Priority)}>
-                <SelectTrigger
-                  id="br-priority"
-                  className="w-full capitalize"
-                  data-testid="priority"
-                >
+                <SelectTrigger id="br-priority" className="w-full" data-testid="priority">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {prioritySchema.options.map((s) => (
-                    <SelectItem key={s} value={s} className="capitalize">
-                      {s}
+                    <SelectItem key={s} value={s}>
+                      {t(`priority.${s}`)}
                     </SelectItem>
                   ))}
                 </SelectContent>

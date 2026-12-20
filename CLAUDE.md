@@ -60,6 +60,6 @@ Keep these working; CI runs lint, typecheck, unit tests, build and E2E (mock LLM
 - **Validate all LLM output** with Zod (server and client). On invalid output: one automatic retry, then a clear error with a "Try again" action. Never render unvalidated model output as HTML.
 - Handle Gemini `429`/`503` with limited exponential backoff in the function; surface remaining limits/errors in the UI clearly.
 - Pure logic (exporters, BVA/equivalence calculations, CSV/Gherkin builders) goes in plain TypeScript functions with unit tests. Do with code what code can do; use the LLM only where judgment is needed.
-- UI and all code/comments in English. Model output language follows the per-request `outputLanguage` (`en` default, `pl` optional).
+- Code, comments and docs in English. The UI is translated EN/PL: every user-facing string (labels, toasts, `aria-label`s) goes through `t()` from `useI18n()` with keys in `src/i18n/en.ts` and `src/i18n/pl.ts`; never hard-code UI text. Model output language follows the per-request `outputLanguage`, which defaults to the interface language and can be overridden in Settings.
 - Responsive UI: must be usable on a phone (inputs and outputs stack vertically, navigation in a drawer).
 - Accessibility: semantic roles and labels on all interactive elements. Add `data-testid` where roles are not unique — this app is tested with Playwright and should show good testability practice.

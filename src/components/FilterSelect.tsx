@@ -1,3 +1,4 @@
+import { useI18n } from "@/app/providers/language"
 import {
   Select,
   SelectContent,
@@ -19,6 +20,7 @@ export function FilterSelect({
   options: { value: string; label: string }[]
   onChange: (v: string) => void
 }) {
+  const { t } = useI18n()
   return (
     <div className="grid gap-1">
       <label htmlFor={id} className="text-[12px] font-medium text-muted-foreground">
@@ -29,7 +31,7 @@ export function FilterSelect({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All</SelectItem>
+          <SelectItem value="all">{t("common.all")}</SelectItem>
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value} className="capitalize">
               {o.label}

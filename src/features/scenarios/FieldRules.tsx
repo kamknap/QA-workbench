@@ -1,4 +1,5 @@
 import { Plus, Trash2 } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { boundaryValues, equivalencePartitions } from "@/lib/test-design"
@@ -16,6 +17,7 @@ export function FieldRules({
   rules: FieldRule[]
   onChange: (r: FieldRule[]) => void
 }) {
+  const { t } = useI18n()
   const set = (i: number, k: keyof FieldRule, v: string) =>
     onChange(rules.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
 
@@ -30,13 +32,13 @@ export function FieldRules({
           <div key={i} className="grid gap-1.5 rounded-md border p-2">
             <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_2rem] gap-1.5">
               <Input
-                aria-label={`Field ${i + 1} name`}
+                aria-label={t("rules.name", { n: i + 1 })}
                 value={r.name}
-                placeholder="Field"
+                placeholder={t("rules.field")}
                 onChange={(e) => set(i, "name", e.target.value)}
               />
               <Input
-                aria-label={`Field ${i + 1} min`}
+                aria-label={t("rules.min", { n: i + 1 })}
                 value={r.min}
                 placeholder="min"
                 inputMode="decimal"
@@ -44,7 +46,7 @@ export function FieldRules({
                 className="font-mono"
               />
               <Input
-                aria-label={`Field ${i + 1} max`}
+                aria-label={t("rules.max", { n: i + 1 })}
                 value={r.max}
                 placeholder="max"
                 inputMode="decimal"
@@ -54,7 +56,7 @@ export function FieldRules({
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove field ${r.name || i + 1}`}
+                aria-label={t("rules.remove", { name: r.name || i + 1 })}
                 onClick={() => onChange(rules.filter((_, j) => j !== i))}
                 className="text-muted-foreground"
               >
@@ -71,14 +73,15 @@ export function FieldRules({
                 <dt className="text-muted-foreground">EP</dt>
                 <dd className="font-mono">
                   {equivalencePartitions({ min, max })
-                    .map((p) => `${p.label} → ${p.representative}`)
+                    .map(
+                      (p) =>
+                        `${p.label === "not a number" ? t("rules.notANumber") : p.label} → ${p.representative}`,
+                    )
                     .join(" · ")}
                 </dd>
               </dl>
             ) : (
-              <p className="text-[11px] text-muted-foreground">
-                Enter min ≤ max to compute values.
-              </p>
+              <p className="text-[11px] text-muted-foreground">{t("rules.enterRange")}</p>
             )}
           </div>
         )
@@ -89,12 +92,10 @@ export function FieldRules({
           size="sm"
           onClick={() => onChange([...rules, { name: "", min: "", max: "" }])}
         >
-          <Plus /> Add numeric field
+          <Plus /> {t("rules.add")}
         </Button>
       </div>
-      <p className="text-[11px] text-muted-foreground">
-        Values are computed in code and passed to the model as fixed input.
-      </p>
+      <p className="text-[11px] text-muted-foreground">{t("rules.note")}</p>
     </div>
   )
 }

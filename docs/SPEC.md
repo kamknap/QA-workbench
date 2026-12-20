@@ -88,8 +88,12 @@ Supabase email + password (no magic link: E2E tests sign in with a password). Si
 ### 4.2 Project context
 Create/edit/delete projects. A project switcher is always visible. Context editor: description, platform, requirements (compact list with add / edit / delete, see 5.0), environments (name + URL, build, test data notes), devices and browsers (name + OS, version, resolution), glossary, roles, screenshots (upload, caption, delete, client-side resize). Requirements and environments come first so they can be set up when the project is created. All AI modules read the active project's context.
 
-### 4.3 Output language
-Global toggle EN/PL in the top bar, stored per user (localStorage is fine). Sent as `outputLanguage` with every AI request.
+### 4.3 Interface and output language
+- Global toggle EN/PL in the top bar (also on the login page and in Settings) switches the **whole interface**: labels, messages, toasts, accessible names, dates and numbers. Stored per user (localStorage is fine); `<html lang>` follows it.
+- Translations live in `src/i18n/` as flat typed dictionaries (`en.ts` is the source; `pl.ts` must define every key, checked by the type system and a unit test). Plurals use `Intl.PluralRules` (Polish needs one / few / many).
+- AI output language follows the interface language by default. Settings can override it ("Same as interface" / English / Polski). The effective value is sent as `outputLanguage` with every AI request.
+- Exports (Jira markup, plain text, later CSV / Gherkin) use headings and enum labels in the output language, because the exported content is written in it.
+- User content (project context, requirements, saved reports and test cases) is never translated.
 
 ### 4.4 Confidential flag
 Project setting "Contains confidential data". When on: a visible badge, all AI actions disabled with an explanation tooltip, and server-side rejection (2.1 step 3). Manual features still work: every AI module that produces an artifact also offers manual entry ("Write manually" in Bug Report, "Add manually" in Scenarios), and editing, saving, copy and export work on manually entered content exactly as on generated content.
@@ -165,7 +169,7 @@ Input: changelog / release notes / change description. Uses project test cases. 
 ## 6. UI
 
 - Layout: left sidebar (project switcher on top; nav: Project context, Bug Report, Requirements, Scenarios, Test cases, Coverage, Requirement Review, Test Code, Debug, API, Test Data, Regression, Settings). Not-yet-built modules visible but disabled with a "Stage N" badge.
-- Top bar: active project name, confidential badge, EN/PL output toggle, user menu.
+- Top bar: active project name, confidential badge, EN/PL interface language toggle, user menu.
 - Module page pattern: input panel (left) → output panel (right); stacked on mobile. Primary action button "Generate", loading state with cancel, results as editable cards, actions Save / Copy / Export.
 - Mobile: sidebar becomes a drawer; all modules usable on a 390 px wide screen.
 - Visual direction "Notebook" (see decision log): technical and minimal, like a computational notebook; dense; light and dark theme.
@@ -205,6 +209,7 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] All screens from section 6 with mock data from `src/mocks/`: login, project context editor, Bug Report (input + generated result), Scenarios (review list), Coverage matrix, Settings; remaining modules as disabled nav items with a placeholder page.
 - [x] Responsive (desktop + 390 px phone) and light/dark.
 - [x] PR with Cloudflare preview URL and screenshots (desktop + mobile) of each screen in the PR description.
+- [x] Interface translated EN/PL (4.3), test case library (5.3a) with open-from-Coverage.
 - [ ] **Stop. Owner reviews the prototype and requests changes. Iterate until approved.**
 
 ### Stage 1 — Foundation + Bug Report Polisher
@@ -247,3 +252,4 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-20 · Manual entry in every AI module that produces an artifact. · Owner: in a confidential project nothing could be written or exported, which contradicted 4.4.
 - 2026-12-20 · Gaps found in the SPEC review added: test case library (5.3a), `rationale` / `priority` / key rules on `test_cases`, `project_id` on `llm_usage` and `requirement_reviews`, drafts persisted during review, cascade delete incl. Storage, password-only auth, limits 10/min and 200/day, free-plan constraints (7a), backlog (7b). · Approved by the owner.
 - 2026-12-20 · Visual direction changed from "Graphite" to "Notebook": Google Sans Flex + Google Sans Code (OFL, via @fontsource), flat chrome with an inset rounded workspace sheet, panels as notebook cells with a run marker gutter, pill buttons, Google-style blue. · Owner: Graphite looked like every AI-made project; wanted a technical, minimal look like Google Colab.
+- 2026-12-20 · The EN/PL toggle translates the whole interface, not only AI output. Own typed flat-key dictionaries in `src/i18n/` (no i18n library); AI output follows the interface language unless overridden in Settings; exports use the output language. · Owner: switching only the AI output language felt broken; the interface should switch too. A ~300-key app does not need a library, and typed keys catch missing translations at build time.

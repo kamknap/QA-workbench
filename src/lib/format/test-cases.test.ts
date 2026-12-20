@@ -19,3 +19,11 @@ describe("testCasesToJiraMarkdown", () => {
     expect(testCasesToJiraMarkdown([tc])).toContain("|1|a \\| b| |ok|")
   })
 })
+
+describe("testCasesToJiraMarkdown in Polish", () => {
+  it("translates the table header and metadata", () => {
+    const md = testCasesToJiraMarkdown(mockGeneratedScenarios.slice(0, 1), "pl")
+    expect(md).toContain("||#||Akcja||Dane||Oczekiwany||")
+    expect(md).toContain("*Technika:* ")
+  })
+})

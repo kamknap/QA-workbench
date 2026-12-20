@@ -1,4 +1,6 @@
 import { Info } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
+import { LanguageToggle } from "@/components/LanguageToggle"
 import { useState } from "react"
 import { Navigate, useLocation, useNavigate } from "react-router"
 import { useSession } from "@/app/providers/session"
@@ -13,6 +15,7 @@ export function LoginPage() {
   const [email, setEmail] = useState("kamil@example.com")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const { t } = useI18n()
 
   if (session) return <Navigate to="/" replace />
 
@@ -21,7 +24,7 @@ export function LoginPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.includes("@")) {
-      setError("Enter a valid email address.")
+      setError("invalid")
       return
     }
     signIn(email)
@@ -29,7 +32,10 @@ export function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-sidebar px-4">
+    <div className="relative grid min-h-dvh place-items-center bg-sidebar px-4">
+      <div className="absolute top-3 right-3">
+        <LanguageToggle />
+      </div>
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
           <img src="/favicon.svg" alt="" className="size-7" />
@@ -43,14 +49,12 @@ export function LoginPage() {
         >
           <div>
             <h1 id="login-title" className="text-base font-semibold">
-              Sign in
+              {t("login.title")}
             </h1>
-            <p className="text-[13px] text-muted-foreground">
-              Access is limited to invited accounts.
-            </p>
+            <p className="text-[13px] text-muted-foreground">{t("login.subtitle")}</p>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="email">{t("login.email")}</Label>
             <Input
               id="email"
               type="email"
@@ -62,7 +66,7 @@ export function LoginPage() {
             />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="password">Password</Label>
+            <Label htmlFor="password">{t("login.password")}</Label>
             <Input
               id="password"
               type="password"
@@ -73,16 +77,16 @@ export function LoginPage() {
           </div>
           {error && (
             <p id="login-error" role="alert" className="text-[13px] text-destructive">
-              {error}
+              {t("login.invalidEmail")}
             </p>
           )}
           <Button type="submit" className="w-full" data-testid="sign-in">
-            Sign in
+            {t("login.submit")}
           </Button>
         </form>
         <p className="mt-4 flex items-start gap-2 text-xs text-muted-foreground">
           <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-          Prototype: any email signs in. Real authentication arrives in Stage 1.
+          {t("login.prototypeNote")}
         </p>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { Lock, Save, Trash2 } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { useEffect, useState } from "react"
 import { Link, Navigate, useNavigate, useParams } from "react-router"
 import { toast } from "sonner"
@@ -54,25 +55,25 @@ function ProjectEditor({ project }: { project: Project }) {
   const remove = useDeleteProject()
   const { projects, setActiveProjectId } = useActiveProject()
   const navigate = useNavigate()
+  const { t } = useI18n()
   const dirty = JSON.stringify(draft) !== JSON.stringify(project)
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setDraft((d) => ({ ...d, [k]: v }))
 
-  const onSave = () =>
-    save.mutate(draft, { onSuccess: () => toast.success("Project context saved") })
+  const onSave = () => save.mutate(draft, { onSuccess: () => toast.success(t("pc.saved")) })
 
   const onDelete = async () => {
     await remove.mutateAsync(project.id)
     const next = projects.find((p) => p.id !== project.id)
     if (next) setActiveProjectId(next.id)
-    toast.success(`Project "${project.name}" deleted`)
+    toast.success(t("pc.deleted", { name: project.name }))
     navigate(next ? `/projects/${next.id}` : "/settings")
   }
 
   return (
     <div className={cn("grid gap-4", dirty && "pb-16 md:pb-0")}>
       <PageHeader
-        title="Project context"
-        description="Shared by every AI module: keep it short and factual."
+        title={t("pc.title")}
+        description={t("pc.description")}
         actions={
           <>
             <Button
@@ -81,7 +82,7 @@ function ProjectEditor({ project }: { project: Project }) {
               onClick={() => setConfirmDelete(true)}
               data-testid="delete-project"
             >
-              <Trash2 /> Delete
+              <Trash2 /> {t("common.delete")}
             </Button>
             <Button
               size="sm"
@@ -90,7 +91,7 @@ function ProjectEditor({ project }: { project: Project }) {
               data-testid="save-project"
               className="max-md:hidden"
             >
-              <Save /> {dirty ? "Save changes" : "Saved"}
+              <Save /> {dirty ? t("pc.saveChanges") : t("pc.savedState")}
             </Button>
           </>
         }
@@ -98,11 +99,11 @@ function ProjectEditor({ project }: { project: Project }) {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
         <div className="grid gap-4">
-          <Panel title="General">
+          <Panel title={t("pc.general")}>
             <div className="grid gap-3">
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="project-name">Name</Label>
+                  <Label htmlFor="project-name">{t("common.name")}</Label>
                   <Input
                     id="project-name"
                     value={draft.name}
@@ -110,7 +111,7 @@ function ProjectEditor({ project }: { project: Project }) {
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="project-platform">Platform</Label>
+                  <Label htmlFor="project-platform">{t("pc.platform")}</Label>
                   <Select
                     value={draft.platform}
                     onValueChange={(v) => set("platform", v as Platform)}
@@ -123,103 +124,99 @@ function ProjectEditor({ project }: { project: Project }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="web">Web</SelectItem>
-                      <SelectItem value="desktop">Desktop (Windows)</SelectItem>
-                      <SelectItem value="mobile">Mobile</SelectItem>
+                      <SelectItem value="web">{t("platform.web")}</SelectItem>
+                      <SelectItem value="desktop">{t("pc.desktopWindows")}</SelectItem>
+                      <SelectItem value="mobile">{t("platform.mobile")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="project-description">Description</Label>
+                <Label htmlFor="project-description">{t("pc.description.label")}</Label>
                 <Textarea
                   id="project-description"
                   rows={4}
                   value={draft.description}
                   onChange={(e) => set("description", e.target.value)}
-                  placeholder="What the application does, who uses it, main flows."
+                  placeholder={t("pc.description.placeholder")}
                 />
               </div>
             </div>
           </Panel>
 
           <Panel
-            title="Requirements"
+            title={t("pc.requirements")}
             actions={
               <Link to="/requirements" className="text-[12px] text-primary hover:underline">
-                Open full list
+                {t("pc.openFullList")}
               </Link>
             }
           >
             <RequirementList projectId={project.id} compact />
           </Panel>
 
-          <Panel title="Environments">
+          <Panel title={t("pc.environments")}>
             <PairListEditor
               id="environments"
               items={draft.environments}
               keyField="name"
               valueField="details"
-              keyLabel="Name"
-              valueLabel="Details (URL, build, test data, notes)"
-              addLabel="Add environment"
+              keyLabel={t("common.name")}
+              valueLabel={t("pc.env.details")}
+              addLabel={t("pc.env.add")}
               onChange={(v) => set("environments", v)}
             />
           </Panel>
-          <Panel title="Devices and browsers">
+          <Panel title={t("pc.devices")}>
             <PairListEditor
               id="devices"
               items={draft.devices}
               keyField="name"
               valueField="details"
-              keyLabel="Device or browser"
-              valueLabel="Details (OS, version, resolution)"
-              addLabel="Add device"
+              keyLabel={t("pc.device.name")}
+              valueLabel={t("pc.device.details")}
+              addLabel={t("pc.device.add")}
               onChange={(v) => set("devices", v)}
             />
           </Panel>
 
-          <Panel title="Glossary">
+          <Panel title={t("pc.glossary")}>
             <PairListEditor
               id="glossary"
               items={draft.glossary}
               keyField="term"
               valueField="definition"
-              keyLabel="Term"
-              valueLabel="Definition"
-              addLabel="Add term"
+              keyLabel={t("pc.term")}
+              valueLabel={t("pc.definition")}
+              addLabel={t("pc.term.add")}
               onChange={(v) => set("glossary", v)}
             />
           </Panel>
 
-          <Panel title="User roles">
+          <Panel title={t("pc.roles")}>
             <PairListEditor
               id="roles"
               items={draft.roles}
               keyField="name"
               valueField="description"
-              keyLabel="Role"
-              valueLabel="Description"
-              addLabel="Add role"
+              keyLabel={t("pc.role")}
+              valueLabel={t("pc.description.label")}
+              addLabel={t("pc.role.add")}
               onChange={(v) => set("roles", v)}
             />
           </Panel>
         </div>
 
         <div className="grid gap-4">
-          <Panel title="Data protection">
+          <Panel title={t("pc.dataProtection")}>
             <div className="flex items-start justify-between gap-4">
               <div className="grid gap-1">
                 <Label htmlFor="confidential" className="flex items-center gap-1.5">
-                  <Lock className="size-3.5 text-warn" aria-hidden /> Contains confidential data
+                  <Lock className="size-3.5 text-warn" aria-hidden /> {t("pc.confidential")}
                 </Label>
-                <p className="text-[13px] text-muted-foreground">
-                  Turns off every AI action for this project, in the UI and on the server. Editing
-                  and exports keep working.
-                </p>
+                <p className="text-[13px] text-muted-foreground">{t("pc.confidentialBody")}</p>
                 <p className="text-[13px] text-muted-foreground" data-testid="free-tier-note">
-                  On the Gemini free tier Google may use what you send to improve its products. Keep
-                  personal data, credentials and client secrets out of every project.
+                  {t("pc.freeTier")}
                 </p>
               </div>
               <Switch
@@ -230,7 +227,7 @@ function ProjectEditor({ project }: { project: Project }) {
               />
             </div>
           </Panel>
-          <Panel title="Screenshots">
+          <Panel title={t("pc.screenshots")}>
             <ScreenshotGrid projectId={project.id} />
           </Panel>
         </div>
@@ -247,25 +244,22 @@ function ProjectEditor({ project }: { project: Project }) {
           disabled={!dirty || save.isPending}
           data-testid="save-project-mobile"
         >
-          <Save /> {dirty ? "Save changes" : "Saved"}
+          <Save /> {dirty ? t("pc.saveChanges") : t("pc.savedState")}
         </Button>
       </div>
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete "{project.name}"?</DialogTitle>
-            <DialogDescription>
-              The project, its screenshots and all saved results will be deleted. This cannot be
-              undone.
-            </DialogDescription>
+            <DialogTitle>{t("pc.deleteTitle", { name: project.name })}</DialogTitle>
+            <DialogDescription>{t("pc.deleteBody")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="ghost">Cancel</Button>
+              <Button variant="ghost">{t("common.cancel")}</Button>
             </DialogClose>
             <Button variant="destructive" onClick={onDelete} data-testid="confirm-delete-project">
-              Delete project
+              {t("pc.deleteProject")}
             </Button>
           </DialogFooter>
         </DialogContent>

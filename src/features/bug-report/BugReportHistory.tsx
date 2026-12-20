@@ -1,4 +1,5 @@
 import { Copy, FileText, MoreHorizontal, Trash2 } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { toast } from "sonner"
 import { Panel } from "@/components/ModuleLayout"
 import { PriorityBadge, SeverityBadge } from "@/components/StatusBadges"
@@ -12,13 +13,6 @@ import {
 import { useBugReports, useDeleteBugReport } from "@/lib/queries"
 import type { BugReport } from "@/lib/schemas"
 
-const fmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-})
-
 export function BugReportHistory({
   projectId,
   onOpen,
@@ -30,16 +24,23 @@ export function BugReportHistory({
 }) {
   const { data = [], isLoading } = useBugReports(projectId)
   const del = useDeleteBugReport(projectId)
+  const { t, locale } = useI18n()
+  const fmt = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
 
   return (
     <Panel
-      title={`Recent reports${data.length ? ` (${data.length})` : ""}`}
+      title={`${t("br.recent")}${data.length ? ` (${data.length})` : ""}`}
       data-testid="bug-report-history"
     >
       {isLoading ? (
-        <p className="text-[13px] text-muted-foreground">Loading…</p>
+        <p className="text-[13px] text-muted-foreground">{t("common.loading")}</p>
       ) : data.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">No saved reports in this project yet.</p>
+        <p className="text-[13px] text-muted-foreground">{t("br.noReports")}</p>
       ) : (
         <ul className="-mx-3 -my-3 divide-y">
           {data.map((r) => (
@@ -58,24 +59,28 @@ export function BugReportHistory({
               </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${r.title}`}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={t("common.actionsFor", { name: r.title })}
+                  >
                     <MoreHorizontal />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => onOpen(r)}>
-                    <FileText /> Reopen
+                    <FileText /> {t("br.reopen")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onDuplicate(r)}>
-                    <Copy /> Duplicate
+                    <Copy /> {t("br.duplicate")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
                     onSelect={() =>
-                      del.mutate(r.id, { onSuccess: () => toast.success("Report deleted") })
+                      del.mutate(r.id, { onSuccess: () => toast.success(t("br.deleted")) })
                     }
                   >
-                    <Trash2 /> Delete
+                    <Trash2 /> {t("common.delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

@@ -1,7 +1,8 @@
 import { CheckCircle2, FlaskConical, Loader2, LogOut, PlugZap, XCircle } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
-import { useOutputLanguage } from "@/app/providers/language"
+import { useI18n, type OutputSetting } from "@/app/providers/language"
+import { LanguageToggle } from "@/components/LanguageToggle"
 import { useSession } from "@/app/providers/session"
 import { useTheme, type Theme } from "@/app/providers/theme"
 import { PageHeader, Panel } from "@/components/ModuleLayout"
@@ -12,11 +13,7 @@ import { useUsage } from "@/lib/queries"
 import { cn } from "@/lib/utils"
 
 type Conn =
-  | { status: "idle" | "testing" }
-  | { status: "ok"; latencyMs: number }
-  | { status: "error"; message: string }
-
-const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" })
+  { status: "idle" | "testing" } | { status: "ok"; latencyMs: number } | { status: "error" }
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number }) {
   const pct = Math.min(100, Math.round((used / limit) * 100))
@@ -49,7 +46,8 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
 export function SettingsPage() {
   const { session, signOut } = useSession()
   const { theme, setTheme } = useTheme()
-  const { lang, setLang } = useOutputLanguage()
+  const { t, locale, outputSetting, setOutputSetting } = useI18n()
+  const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" })
   const { data: usage } = useUsage()
   const [conn, setConn] = useState<Conn>({ status: "idle" })
   const navigate = useNavigate()
@@ -57,9 +55,7 @@ export function SettingsPage() {
   const test = async () => {
     setConn({ status: "testing" })
     const r = await api.testConnection()
-    setConn(
-      r.ok ? { status: "ok", latencyMs: r.latencyMs } : { status: "error", message: "No response" },
-    )
+    setConn(r.ok ? { status: "ok", latencyMs: r.latencyMs } : { status: "error" })
   }
 
   const calls = usage?.calls ?? []
@@ -67,27 +63,24 @@ export function SettingsPage() {
 
   return (
     <div className="grid max-w-4xl gap-4">
-      <PageHeader title="Settings" />
+      <PageHeader title={t("settings.title")} />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="AI connection">
+        <Panel title={t("settings.ai")}>
           <div className="grid gap-3">
             <div className="flex items-center justify-between gap-3 rounded-md border border-dashed px-3 py-2">
               <span className="flex items-center gap-2 text-[13px]">
                 <FlaskConical className="size-4 text-warn" aria-hidden />
-                Mock mode
+                {t("settings.mockMode")}
               </span>
               <span
                 className="rounded-md bg-warn/15 px-1.5 py-px font-mono text-[11px] font-medium text-warn"
                 data-testid="mock-mode"
               >
-                ON
+                {t("settings.on")}
               </span>
             </div>
-            <p className="text-[13px] text-muted-foreground">
-              Responses come from fixtures. No Gemini quota is used. The real connection arrives in
-              Stage 1.
-            </p>
+            <p className="text-[13px] text-muted-foreground">{t("settings.mockBody")}</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="outline"
@@ -97,17 +90,18 @@ export function SettingsPage() {
                 data-testid="test-connection"
               >
                 {conn.status === "testing" ? <Loader2 className="animate-spin" /> : <PlugZap />}
-                Test connection
+                {t("settings.test")}
               </Button>
               <span role="status" className="text-[13px]" data-testid="connection-status">
                 {conn.status === "ok" && (
                   <span className="flex items-center gap-1.5 text-ok">
-                    <CheckCircle2 className="size-4" aria-hidden /> Connected · {conn.latencyMs} ms
+                    <CheckCircle2 className="size-4" aria-hidden />{" "}
+                    {t("settings.connected", { ms: conn.latencyMs })}
                   </span>
                 )}
                 {conn.status === "error" && (
                   <span className="flex items-center gap-1.5 text-destructive">
-                    <XCircle className="size-4" aria-hidden /> {conn.message}
+                    <XCircle className="size-4" aria-hidden /> {t("settings.noResponse")}
                   </span>
                 )}
               </span>
@@ -115,41 +109,44 @@ export function SettingsPage() {
           </div>
         </Panel>
 
-        <Panel title="Usage today">
+        <Panel title={t("settings.usage")}>
           {usage ? (
             <div className="grid gap-3" data-testid="usage">
-              <Meter label="Calls today" used={calls.length} limit={usage.limits.perDay} />
-              <Meter label="Calls in the last minute" used={0} limit={usage.limits.perMinute} />
+              <Meter
+                label={t("settings.callsToday")}
+                used={calls.length}
+                limit={usage.limits.perDay}
+              />
+              <Meter label={t("settings.callsMinute")} used={0} limit={usage.limits.perMinute} />
               <p className="text-[12px] text-muted-foreground">
-                {tokens.toLocaleString("en-GB")} tokens · local safety limits, separate from
-                Gemini's own quota.
+                {t("settings.tokensNote", { tokens: tokens.toLocaleString(locale) })}
               </p>
             </div>
           ) : (
-            <p className="text-[13px] text-muted-foreground">Loading…</p>
+            <p className="text-[13px] text-muted-foreground">{t("common.loading")}</p>
           )}
         </Panel>
       </div>
 
-      <Panel title="Recent AI calls">
+      <Panel title={t("settings.recent")}>
         <div className="-m-3 overflow-x-auto">
           <table className="w-full text-[13px]">
             <thead className="text-left text-[12px] text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="px-3 py-2 font-medium">
-                  Time
+                  {t("settings.col.time")}
                 </th>
                 <th scope="col" className="px-3 py-2 font-medium">
-                  Task
+                  {t("settings.col.task")}
                 </th>
                 <th scope="col" className="px-3 py-2 font-medium">
-                  Status
+                  {t("settings.col.status")}
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">
-                  Tokens
+                  {t("settings.col.tokens")}
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">
-                  Duration
+                  {t("settings.col.duration")}
                 </th>
               </tr>
             </thead>
@@ -164,14 +161,18 @@ export function SettingsPage() {
                     <span
                       className={cn("text-[12px]", c.status === "ok" ? "text-ok" : "text-warn")}
                     >
-                      {c.status.replace("_", " ")}
+                      {t(`settings.callStatus.${c.status}`)}
                     </span>
                   </td>
                   <td className="px-3 py-1.5 text-right font-mono text-[12px]">
-                    {(c.inputTokens + c.outputTokens).toLocaleString("en-GB")}
+                    {(c.inputTokens + c.outputTokens).toLocaleString(locale)}
                   </td>
                   <td className="px-3 py-1.5 text-right font-mono text-[12px]">
-                    {(c.durationMs / 1000).toFixed(1)} s
+                    {(c.durationMs / 1000).toLocaleString(locale, {
+                      minimumFractionDigits: 1,
+                      maximumFractionDigits: 1,
+                    })}{" "}
+                    s
                   </td>
                 </tr>
               ))}
@@ -180,11 +181,11 @@ export function SettingsPage() {
         </div>
       </Panel>
 
-      <Panel title="Preferences">
+      <Panel title={t("settings.prefs")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
             <span id="theme-label" className="text-sm font-medium">
-              Theme
+              {t("settings.theme")}
             </span>
             <ToggleGroup
               type="single"
@@ -195,43 +196,57 @@ export function SettingsPage() {
               className="w-full"
             >
               <ToggleGroupItem value="light" className="flex-1">
-                Light
+                {t("theme.light")}
               </ToggleGroupItem>
               <ToggleGroupItem value="dark" className="flex-1">
-                Dark
+                {t("theme.dark")}
               </ToggleGroupItem>
               <ToggleGroupItem value="system" className="flex-1">
-                System
+                {t("theme.system")}
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
           <div className="grid gap-1.5">
+            <span className="text-sm font-medium">{t("settings.uiLanguage")}</span>
+            <div>
+              <LanguageToggle />
+            </div>
+          </div>
+          <div className="grid gap-1.5 sm:col-span-2">
             <span id="lang-label" className="text-sm font-medium">
-              AI output language
+              {t("settings.outputLanguage")}
             </span>
             <ToggleGroup
               type="single"
               variant="outline"
-              value={lang}
-              onValueChange={(v) => v && setLang(v as "en" | "pl")}
+              value={outputSetting}
+              onValueChange={(v) => v && setOutputSetting(v as OutputSetting)}
               aria-labelledby="lang-label"
-              className="w-full"
+              aria-describedby="lang-hint"
+              className="w-full sm:w-auto"
+              data-testid="output-language-setting"
             >
-              <ToggleGroupItem value="en" className="flex-1">
+              <ToggleGroupItem value="ui" className="flex-1 px-3">
+                {t("settings.outputSame")}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="en" lang="en" className="flex-1 px-3">
                 English
               </ToggleGroupItem>
-              <ToggleGroupItem value="pl" className="flex-1">
+              <ToggleGroupItem value="pl" lang="pl" className="flex-1 px-3">
                 Polski
               </ToggleGroupItem>
             </ToggleGroup>
+            <p id="lang-hint" className="text-[12px] text-muted-foreground">
+              {t("settings.outputHint")}
+            </p>
           </div>
         </div>
       </Panel>
 
-      <Panel title="Account">
+      <Panel title={t("settings.account")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-[13px]">
-            Signed in as <span className="font-medium">{session?.email}</span>
+            {t("settings.signedInAs")} <span className="font-medium">{session?.email}</span>
           </span>
           <Button
             variant="outline"
@@ -242,7 +257,7 @@ export function SettingsPage() {
             }}
             data-testid="settings-sign-out"
           >
-            <LogOut /> Sign out
+            <LogOut /> {t("auth.signOut")}
           </Button>
         </div>
       </Panel>

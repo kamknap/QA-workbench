@@ -1,4 +1,5 @@
 import { ListChecks, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 import { toast } from "sonner"
@@ -30,6 +31,7 @@ export function RequirementList({
   const { data: links = [] } = useLinks()
   const del = useDeleteRequirement(projectId)
   const navigate = useNavigate()
+  const { t, tp } = useI18n()
   const [editing, setEditing] = useState<{ draft: RequirementDraft; n: number } | null>(null)
 
   const openNew = () =>
@@ -50,7 +52,7 @@ export function RequirementList({
       onClick={openNew}
       data-testid="add-requirement"
     >
-      <Plus /> Add requirement
+      <Plus /> {t("req.add")}
     </Button>
   )
 
@@ -58,12 +60,10 @@ export function RequirementList({
     <div className="grid gap-2" data-testid="requirement-list">
       {!isLoading && requirements.length === 0 ? (
         compact ? (
-          <p className="text-[13px] text-muted-foreground">
-            No requirements yet. Add the user stories you will test; every module can use them.
-          </p>
+          <p className="text-[13px] text-muted-foreground">{t("req.noneCompact")}</p>
         ) : (
-          <EmptyState icon={<ListChecks />} title="No requirements yet">
-            Add user stories or paste them from Jira. Scenarios and Coverage use them.
+          <EmptyState icon={<ListChecks />} title={t("req.noneTitle")}>
+            {t("req.noneBody")}
           </EmptyState>
         )
       ) : (
@@ -108,7 +108,7 @@ export function RequirementList({
                       ? "border-sev-critical/40 text-sev-critical"
                       : "text-muted-foreground",
                   )}
-                  title={`${count} linked test cases`}
+                  title={tp("req.linked", count)}
                 >
                   {count} TC
                 </span>
@@ -117,7 +117,7 @@ export function RequirementList({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Actions for ${r.key}`}
+                      aria-label={t("common.actionsFor", { name: r.key })}
                       className="-my-0.5"
                     >
                       <MoreHorizontal />
@@ -125,21 +125,20 @@ export function RequirementList({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => setEditing({ draft: r, n: Date.now() })}>
-                      <Pencil /> Edit
+                      <Pencil /> {t("common.edit")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => navigate(`/scenarios?requirement=${r.id}`)}>
-                      <ListChecks /> Generate scenarios
+                      <ListChecks /> {t("req.generate")}
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       variant="destructive"
                       onSelect={() =>
                         del.mutate(r.id, {
-                          onSuccess: () =>
-                            toast.success(`${r.key} deleted, its test case links removed`),
+                          onSuccess: () => toast.success(t("req.deleted", { key: r.key })),
                         })
                       }
                     >
-                      <Trash2 /> Delete
+                      <Trash2 /> {t("common.delete")}
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

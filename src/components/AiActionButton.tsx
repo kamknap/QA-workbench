@@ -1,16 +1,15 @@
+import { useI18n } from "@/app/providers/language"
 import { Sparkles } from "lucide-react"
 import type { ComponentProps } from "react"
 import { useActiveProject } from "@/app/providers/active-project"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-export const CONFIDENTIAL_REASON =
-  "This project contains confidential data, so AI actions are turned off. Manual editing and exports still work."
-
 /** Any button that triggers an LLM call. Disabled with an explanation for confidential projects (SPEC 4.4). */
 export function AiActionButton({ children, disabled, ...props }: ComponentProps<typeof Button>) {
   const { project } = useActiveProject()
   const blocked = !!project?.isConfidential
+  const { t } = useI18n()
   const button = (
     <Button disabled={disabled || blocked} {...props}>
       <Sparkles aria-hidden />
@@ -25,7 +24,7 @@ export function AiActionButton({ children, disabled, ...props }: ComponentProps<
           {button}
         </span>
       </TooltipTrigger>
-      <TooltipContent className="max-w-64">{CONFIDENTIAL_REASON}</TooltipContent>
+      <TooltipContent className="max-w-64">{t("confidential.reason")}</TooltipContent>
     </Tooltip>
   )
 }

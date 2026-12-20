@@ -4,7 +4,7 @@ type State<T> =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "success"; data: T }
-  | { status: "error"; message: string }
+  | { status: "error"; message: string; code?: string }
 
 /** Cancellable one-shot generation (LLM task) with explicit states. */
 export function useGenerate<A extends unknown[], T>(
@@ -26,7 +26,12 @@ export function useGenerate<A extends unknown[], T>(
       return data
     } catch (e) {
       if (c.signal.aborted) return
-      setState({ status: "error", message: e instanceof Error ? e.message : String(e) })
+      const code = (e as { code?: unknown }).code
+      setState({
+        status: "error",
+        message: e instanceof Error ? e.message : String(e),
+        code: typeof code === "string" ? code : undefined,
+      })
     }
   }
 

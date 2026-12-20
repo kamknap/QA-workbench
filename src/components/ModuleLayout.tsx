@@ -1,3 +1,4 @@
+import { useI18n } from "@/app/providers/language"
 import type { ReactNode } from "react"
 import { cn } from "@/lib/utils"
 
@@ -31,6 +32,7 @@ export function ModuleLayout({
   output: ReactNode
   className?: string
 }) {
+  const { t } = useI18n()
   return (
     <div
       className={cn(
@@ -38,10 +40,10 @@ export function ModuleLayout({
         className,
       )}
     >
-      <section aria-label="Input" className="grid gap-4 lg:sticky lg:top-4">
+      <section aria-label={t("layout.input")} className="grid gap-4 lg:sticky lg:top-4">
         {input}
       </section>
-      <section aria-label="Output" className="grid min-w-0 gap-4">
+      <section aria-label={t("layout.output")} className="grid min-w-0 gap-4">
         {output}
       </section>
     </div>
@@ -90,7 +92,8 @@ export function Panel({
 
 /** `[ ]` before the first run, `[*]` while running, `[n]` after the n-th run. */
 export function RunMarker({ running, runs }: { running: boolean; runs: number }) {
-  const label = running ? "Running" : runs ? `Run ${runs} times` : "Not run yet"
+  const { t, tp } = useI18n()
+  const label = running ? t("run.running") : runs ? tp("run.count", runs) : t("run.never")
   return (
     <span
       aria-label={label}

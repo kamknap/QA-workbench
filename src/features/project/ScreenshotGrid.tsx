@@ -1,4 +1,5 @@
 import { ImagePlus, Trash2 } from "lucide-react"
+import { useI18n } from "@/app/providers/language"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,6 +9,7 @@ import { useAssets, useDeleteAsset } from "@/lib/queries"
 export function ScreenshotGrid({ projectId }: { projectId: string }) {
   const { data: assets, isLoading } = useAssets(projectId)
   const del = useDeleteAsset(projectId)
+  const { t } = useI18n()
 
   return (
     <div className="grid gap-3">
@@ -33,17 +35,17 @@ export function ScreenshotGrid({ projectId }: { projectId: string }) {
               <Button
                 variant="secondary"
                 size="icon-sm"
-                aria-label={`Delete screenshot ${a.caption}`}
+                aria-label={t("shots.deleteOne", { caption: a.caption })}
                 className="absolute top-1.5 right-1.5 opacity-90 shadow-sm md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
                 onClick={() =>
-                  del.mutate(a.id, { onSuccess: () => toast.success("Screenshot deleted") })
+                  del.mutate(a.id, { onSuccess: () => toast.success(t("shots.deleted")) })
                 }
               >
                 <Trash2 />
               </Button>
             </div>
             <Input
-              aria-label="Caption"
+              aria-label={t("shots.caption")}
               defaultValue={a.caption}
               className="h-8 rounded-none border-0 border-t text-[13px] shadow-none focus-visible:ring-0"
             />
@@ -52,13 +54,13 @@ export function ScreenshotGrid({ projectId }: { projectId: string }) {
         <li>
           <button
             type="button"
-            onClick={() => toast.info("Upload works from Stage 1 (Supabase Storage).")}
+            onClick={() => toast.info(t("shots.uploadLater"))}
             className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed text-[13px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
             data-testid="upload-screenshot"
           >
             <ImagePlus className="size-5" aria-hidden />
-            Add screenshots
-            <span className="text-[11px]">PNG or JPG, resized to max 4 MB</span>
+            {t("shots.add")}
+            <span className="text-[11px]">{t("shots.formats")}</span>
           </button>
         </li>
       </ul>

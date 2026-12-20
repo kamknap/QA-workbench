@@ -3,6 +3,7 @@ import { useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
+import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { CopyButton } from "@/components/CopyButton"
 import { FilterSelect } from "@/components/FilterSelect"
 import { EmptyState, PageHeader } from "@/components/ModuleLayout"
@@ -20,7 +21,6 @@ import {
   useTestCases,
 } from "@/lib/queries"
 import {
-  TECHNIQUE_LABELS,
   TECHNIQUE_SHORT,
   techniqueSchema,
   testStatusSchema,
@@ -32,6 +32,8 @@ import { TestCaseSheet } from "./TestCaseSheet"
 
 export function TestCasesPage() {
   const { project } = useActiveProject()
+  const { t, tp } = useI18n()
+  const { lang: out } = useOutputLanguage()
   const pid = project?.id ?? ""
   const { data: testCases = [], isLoading } = useTestCases(pid)
   const { data: requirements = [] } = useRequirements(pid)
@@ -51,7 +53,7 @@ export function TestCasesPage() {
 
   // The open test case lives in the URL (?tc=<id>), so it can be linked and reloaded.
   const openId = params.get("tc")
-  const open = testCases.find((t) => t.id === openId) ?? null
+  const open = testCases.find((x) => x.id === openId) ?? null
   const openCase = (id: string | null) =>
     setParams((p) => {
       if (id) p.set("tc", id)
@@ -70,7 +72,7 @@ export function TestCasesPage() {
         (!q ||
           tc.key.toLowerCase().includes(q) ||
           tc.title.toLowerCase().includes(q) ||
-          tc.tags.some((t) => t.includes(q))),
+          tc.tags.some((tag) => tag.includes(q))),
     )
   }, [testCases, filter, query, links])
 
@@ -80,26 +82,29 @@ export function TestCasesPage() {
     requirements
       .filter((r) => links.some((l) => l.testCaseId === tc.id && l.requirementId === r.id))
       .map((r) => r.key)
-  const selectedCases = testCases.filter((t) => selected.includes(t.id))
-  const allVisibleSelected = visible.length > 0 && visible.every((t) => selected.includes(t.id))
+  const selectedCases = testCases.filter((x) => selected.includes(x.id))
+  const allVisibleSelected = visible.length > 0 && visible.every((x) => selected.includes(x.id))
   const toggle = (id: string) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
 
   const bulkStatus = (status: TestCase["status"]) =>
     setStatus.mutate(
       { ids: selected, status },
-      { onSuccess: (n) => toast.success(`${n} test cases set to ${status}`) },
+      {
+        onSuccess: (n) =>
+          toast.success(tp("tcl.statusSet", n, { status: t(`status.${status}`).toLowerCase() })),
+      },
     )
 
   return (
     <div className="grid gap-4">
       <PageHeader
-        title="Test cases"
-        description="Every saved test case of this project. Open one to edit it."
+        title={t("tcl.title")}
+        description={t("tcl.description")}
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link to="/scenarios">
-              <FilePen /> Generate or write new
+              <FilePen /> {t("tcl.new")}
             </Link>
           </Button>
         }
@@ -108,7 +113,7 @@ export function TestCasesPage() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid w-full gap-1 sm:w-56">
           <label htmlFor="tc-search" className="text-[12px] font-medium text-muted-foreground">
-            Search
+            {t("tcl.search")}
           </label>
           <div className="relative">
             <Search
@@ -119,7 +124,7 @@ export function TestCasesPage() {
               id="tc-search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Key, title or tag"
+              placeholder={t("tcl.searchPlaceholder")}
               className="h-7 pl-8"
               data-testid="tc-search"
             />
@@ -127,30 +132,30 @@ export function TestCasesPage() {
         </div>
         <FilterSelect
           id="filter-requirement"
-          label="Requirement"
+          label={t("filter.requirement")}
           value={filter.requirement}
           options={requirements.map((r) => ({ value: r.id, label: `${r.key} ${r.title}` }))}
           onChange={(v) => setFilter((f) => ({ ...f, requirement: v }))}
         />
         <FilterSelect
           id="filter-technique"
-          label="Technique"
+          label={t("filter.technique")}
           value={filter.technique}
-          options={techniqueSchema.options.map((t) => ({ value: t, label: TECHNIQUE_LABELS[t] }))}
+          options={techniqueSchema.options.map((v) => ({ value: v, label: t(`technique.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, technique: v as typeof f.technique }))}
         />
         <FilterSelect
           id="filter-type"
-          label="Type"
+          label={t("filter.type")}
           value={filter.type}
-          options={testTypeSchema.options.map((t) => ({ value: t, label: t }))}
+          options={testTypeSchema.options.map((v) => ({ value: v, label: t(`type.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, type: v as typeof f.type }))}
         />
         <FilterSelect
           id="filter-status"
-          label="Status"
+          label={t("filter.status")}
           value={filter.status}
-          options={testStatusSchema.options.map((t) => ({ value: t, label: t }))}
+          options={testStatusSchema.options.map((v) => ({ value: v, label: t(`status.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, status: v as typeof f.status }))}
         />
       </div>
@@ -161,12 +166,12 @@ export function TestCasesPage() {
           data-testid="bulk-bar"
         >
           <span className="mr-auto text-[13px]">
-            <span className="font-medium">{selected.length} selected</span>
+            <span className="font-medium">{tp("tcl.selected", selected.length)}</span>
           </span>
           {confirmDelete ? (
             <>
               <span className="text-[13px]" role="alert">
-                Delete {selected.length} test cases and their links?
+                {tp("tcl.confirmDelete", selected.length)}
               </span>
               <Button
                 variant="destructive"
@@ -174,7 +179,7 @@ export function TestCasesPage() {
                 onClick={() =>
                   del.mutate(selected, {
                     onSuccess: (n) => {
-                      toast.success(`${n} test cases deleted`)
+                      toast.success(tp("tcl.deleted", n))
                       setSelected([])
                       setConfirmDelete(false)
                     },
@@ -182,10 +187,10 @@ export function TestCasesPage() {
                 }
                 data-testid="confirm-bulk-delete"
               >
-                Delete
+                {t("common.delete")}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-                Keep
+                {t("common.keep")}
               </Button>
             </>
           ) : (
@@ -196,15 +201,15 @@ export function TestCasesPage() {
                 onClick={() => bulkStatus("approved")}
                 data-testid="bulk-approve"
               >
-                <CheckCheck /> Approve
+                <CheckCheck /> {t("tcl.approve")}
               </Button>
               <Button variant="outline" size="sm" onClick={() => bulkStatus("draft")}>
-                Set to draft
+                {t("tcl.setDraft")}
               </Button>
               <CopyButton
                 label="Jira"
-                aria-label="Copy selected as Markdown (Jira)"
-                getText={() => testCasesToJiraMarkdown(selectedCases)}
+                aria-label={t("tcl.copySelected")}
+                getText={() => testCasesToJiraMarkdown(selectedCases, out)}
               />
               <Button
                 variant="ghost"
@@ -212,7 +217,7 @@ export function TestCasesPage() {
                 onClick={() => setConfirmDelete(true)}
                 data-testid="bulk-delete"
               >
-                <Trash2 /> Delete
+                <Trash2 /> {t("common.delete")}
               </Button>
             </>
           )}
@@ -220,15 +225,15 @@ export function TestCasesPage() {
       )}
 
       {!isLoading && testCases.length === 0 ? (
-        <EmptyState icon={<ListChecks />} title="No test cases yet">
-          Generate them from a requirement or write them by hand in{" "}
+        <EmptyState icon={<ListChecks />} title={t("tcl.emptyTitle")}>
+          {t("tcl.emptyBody")}{" "}
           <Link to="/scenarios" className="text-primary hover:underline">
-            Scenarios
+            {t("nav.scenarios")}
           </Link>
           .
         </EmptyState>
       ) : visible.length === 0 ? (
-        <EmptyState title="No test cases match these filters" />
+        <EmptyState title={t("tcl.noMatch")} />
       ) : (
         <>
           {/* Desktop: table */}
@@ -237,45 +242,45 @@ export function TestCasesPage() {
             data-testid="tc-table"
           >
             <table className="w-full text-[13px]">
-              <caption className="sr-only">Test cases</caption>
+              <caption className="sr-only">{t("tcl.title")}</caption>
               <thead className="text-left text-[12px] text-muted-foreground">
                 <tr className="border-b">
                   <th scope="col" className="w-9 px-3 py-2">
                     <Checkbox
-                      aria-label="Select all shown test cases"
+                      aria-label={t("tcl.selectAll")}
                       checked={allVisibleSelected}
                       onCheckedChange={(v) =>
                         setSelected(
                           v
-                            ? [...new Set([...selected, ...visible.map((t) => t.id)])]
-                            : selected.filter((id) => !visible.some((t) => t.id === id)),
+                            ? [...new Set([...selected, ...visible.map((x) => x.id)])]
+                            : selected.filter((id) => !visible.some((x) => x.id === id)),
                         )
                       }
                     />
                   </th>
                   <th scope="col" className="px-2 py-2 font-medium">
-                    Key
+                    {t("tcl.col.key")}
                   </th>
                   <th scope="col" className="px-2 py-2 font-medium">
-                    Title
+                    {t("req.title")}
                   </th>
                   <th scope="col" className="px-2 py-2 font-medium">
-                    Type
+                    {t("filter.type")}
                   </th>
                   <th scope="col" className="px-2 py-2 font-medium">
-                    Technique
+                    {t("filter.technique")}
                   </th>
                   <th scope="col" className="px-2 py-2 font-medium">
-                    Priority
+                    {t("br.priority")}
                   </th>
                   <th scope="col" className="px-2 py-2 font-medium">
-                    Requirements
+                    {t("pc.requirements")}
                   </th>
                   <th scope="col" className="px-2 py-2 font-medium">
-                    Status
+                    {t("filter.status")}
                   </th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">
-                    Steps
+                    {t("tcs.steps")}
                   </th>
                 </tr>
               </thead>
@@ -291,7 +296,7 @@ export function TestCasesPage() {
                   >
                     <td className="px-3 py-1.5">
                       <Checkbox
-                        aria-label={`Select ${tc.key}`}
+                        aria-label={t("tcl.select", { key: tc.key })}
                         checked={selected.includes(tc.id)}
                         onCheckedChange={() => toggle(tc.id)}
                       />
@@ -313,7 +318,7 @@ export function TestCasesPage() {
                     </td>
                     <td
                       className="px-2 py-1.5 font-mono text-[12px]"
-                      title={TECHNIQUE_LABELS[tc.technique]}
+                      title={t(`technique.${tc.technique}`)}
                     >
                       {TECHNIQUE_SHORT[tc.technique]}
                     </td>
@@ -346,7 +351,7 @@ export function TestCasesPage() {
                 )}
               >
                 <Checkbox
-                  aria-label={`Select ${tc.key}`}
+                  aria-label={t("tcl.select", { key: tc.key })}
                   checked={selected.includes(tc.id)}
                   onCheckedChange={() => toggle(tc.id)}
                   className="mt-0.5"
@@ -365,7 +370,7 @@ export function TestCasesPage() {
                     <StatusBadge value={tc.status} />
                     <span className="font-mono text-[11px] text-muted-foreground">
                       {TECHNIQUE_SHORT[tc.technique]} ·{" "}
-                      {reqKeysOf(tc).join(", ") || "no requirement"}
+                      {reqKeysOf(tc).join(", ") || t("tcl.noRequirement")}
                     </span>
                   </span>
                 </button>

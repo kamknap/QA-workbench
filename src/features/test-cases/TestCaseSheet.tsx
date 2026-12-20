@@ -1,4 +1,5 @@
 import { Plus, Save, Trash2, X } from "lucide-react"
+import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { useState } from "react"
 import { toast } from "sonner"
 import { CopyButton } from "@/components/CopyButton"
@@ -27,7 +28,6 @@ import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
 import { useDeleteTestCases, useLinks, useRequirements, useUpdateTestCase } from "@/lib/queries"
 import {
   prioritySchema,
-  TECHNIQUE_LABELS,
   techniqueSchema,
   testTypeSchema,
   type Priority,
@@ -60,6 +60,8 @@ export function TestCaseSheet({
 function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }) {
   const { data: requirements = [] } = useRequirements(initial.projectId)
   const { data: links = [] } = useLinks()
+  const { t } = useI18n()
+  const { lang: out } = useOutputLanguage()
   const [tc, setTc] = useState(initial)
   const [reqIds, setReqIds] = useState(() =>
     links.filter((l) => l.testCaseId === initial.id).map((l) => l.requirementId),
@@ -67,7 +69,8 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
   const [confirmDelete, setConfirmDelete] = useState(false)
   const update = useUpdateTestCase(initial.projectId)
   const del = useDeleteTestCases(initial.projectId)
-  const set = <K extends keyof TestCase>(k: K, v: TestCase[K]) => setTc((t) => ({ ...t, [k]: v }))
+  const set = <K extends keyof TestCase>(k: K, v: TestCase[K]) =>
+    setTc((prev) => ({ ...prev, [k]: v }))
   const setStep = (i: number, k: "action" | "data" | "expected", v: string) =>
     set(
       "steps",
@@ -83,7 +86,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
       { tc: withKeys(), requirementIds: reqIds },
       {
         onSuccess: () => {
-          toast.success(`${tc.key} saved`)
+          toast.success(t("tcs.saved", { key: tc.key }))
           onClose()
         },
       },
@@ -94,23 +97,23 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
       <SheetHeader className="border-b pr-12">
         <SheetTitle className="flex items-baseline gap-2 font-normal">
           <span className="font-mono text-[13px] text-muted-foreground">{tc.key}</span>
-          <span className="truncate">{tc.title || "Untitled test case"}</span>
+          <span className="truncate">{tc.title || t("tcs.untitled")}</span>
         </SheetTitle>
         <SheetDescription>
-          {tc.generated ? "Generated" : "Written manually"} · {TECHNIQUE_LABELS[tc.technique]}
+          {tc.generated ? t("tcs.generated") : t("tcs.manual")} · {t(`technique.${tc.technique}`)}
         </SheetDescription>
       </SheetHeader>
 
       <div className="grid flex-1 content-start gap-4 overflow-y-auto p-4">
         <div className="grid gap-1.5">
-          <Label htmlFor="tc-title">Title</Label>
+          <Label htmlFor="tc-title">{t("req.title")}</Label>
           <Input id="tc-title" value={tc.title} onChange={(e) => set("title", e.target.value)} />
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="col-span-2 grid gap-1.5">
             <span id="tc-status-label" className="text-sm font-medium">
-              Status
+              {t("filter.status")}
             </span>
             <ToggleGroup
               type="single"
@@ -122,47 +125,47 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
               data-testid="tc-status"
             >
               <ToggleGroupItem value="draft" className="flex-1">
-                Draft
+                {t("status.draft")}
               </ToggleGroupItem>
               <ToggleGroupItem value="approved" className="flex-1">
-                Approved
+                {t("status.approved")}
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
           <Field
             id="tc-type"
-            label="Type"
+            label={t("filter.type")}
             value={tc.type}
-            options={testTypeSchema.options}
+            options={testTypeSchema.options.map((v) => ({ value: v, label: t(`type.${v}`) }))}
             onChange={(v) => set("type", v as TestType)}
           />
           <Field
             id="tc-priority"
-            label="Priority"
+            label={t("br.priority")}
             value={tc.priority}
-            options={prioritySchema.options}
+            options={prioritySchema.options.map((v) => ({ value: v, label: t(`priority.${v}`) }))}
             onChange={(v) => set("priority", v as Priority)}
           />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <Label htmlFor="tc-technique">Technique</Label>
+            <Label htmlFor="tc-technique">{t("filter.technique")}</Label>
             <Select value={tc.technique} onValueChange={(v) => set("technique", v as Technique)}>
               <SelectTrigger id="tc-technique" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {techniqueSchema.options.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {TECHNIQUE_LABELS[t]}
+                {techniqueSchema.options.map((v) => (
+                  <SelectItem key={v} value={v}>
+                    {t(`technique.${v}`)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="tc-tags">Tags</Label>
+            <Label htmlFor="tc-tags">{t("tcs.tags")}</Label>
             <Input
               id="tc-tags"
               value={tc.tags.join(", ")}
@@ -171,17 +174,17 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
                   "tags",
                   e.target.value
                     .split(",")
-                    .map((t) => t.trim())
+                    .map((s) => s.trim())
                     .filter(Boolean),
                 )
               }
-              placeholder="cart, smoke"
+              placeholder={t("tcs.tagsPlaceholder")}
             />
           </div>
         </div>
 
         <fieldset className="grid gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">Requirements</legend>
+          <legend className="mb-1.5 text-sm font-medium">{t("pc.requirements")}</legend>
           <ul className="grid gap-1 sm:grid-cols-2" data-testid="tc-requirements">
             {requirements.map((r) => (
               <li key={r.id}>
@@ -201,7 +204,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
         </fieldset>
 
         <div className="grid gap-1.5">
-          <Label htmlFor="tc-pre">Preconditions</Label>
+          <Label htmlFor="tc-pre">{t("tc.preconditions")}</Label>
           <Textarea
             id="tc-pre"
             rows={2}
@@ -211,7 +214,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
         </div>
 
         <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium">Steps</legend>
+          <legend className="mb-1.5 text-sm font-medium">{t("tcs.steps")}</legend>
           <ol className="grid gap-2" data-testid="tc-steps">
             {tc.steps.map((s, i) => (
               <li
@@ -221,21 +224,21 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
                 <span className="pt-1.5 font-mono text-[12px] text-muted-foreground">{i + 1}</span>
                 <div className="grid gap-1.5 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <Input
-                    aria-label={`Action, step ${i + 1}`}
-                    placeholder="Action"
+                    aria-label={t("tc.stepField", { field: t("tc.action"), n: i + 1 })}
+                    placeholder={t("tc.action")}
                     value={s.action}
                     onChange={(e) => setStep(i, "action", e.target.value)}
                   />
                   <Input
-                    aria-label={`Test data, step ${i + 1}`}
-                    placeholder="Data"
+                    aria-label={t("tc.stepField", { field: t("tc.testData"), n: i + 1 })}
+                    placeholder={t("tc.data")}
                     value={s.data}
                     onChange={(e) => setStep(i, "data", e.target.value)}
                     className="font-mono text-[12px]"
                   />
                   <Input
-                    aria-label={`Expected result, step ${i + 1}`}
-                    placeholder="Expected result"
+                    aria-label={t("tc.stepField", { field: t("tc.expectedResult"), n: i + 1 })}
+                    placeholder={t("tc.expectedResult")}
                     value={s.expected}
                     onChange={(e) => setStep(i, "expected", e.target.value)}
                     className="sm:col-span-2"
@@ -244,7 +247,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Remove step ${i + 1}`}
+                  aria-label={t("br.removeStep", { n: i + 1 })}
                   disabled={tc.steps.length === 1}
                   onClick={() =>
                     set(
@@ -265,14 +268,14 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
               size="sm"
               onClick={() => set("steps", [...tc.steps, { action: "", data: "", expected: "" }])}
             >
-              <Plus /> Add step
+              <Plus /> {t("br.addStep")}
             </Button>
           </div>
         </fieldset>
 
         {tc.rationale && (
           <p className="text-[13px] text-muted-foreground">
-            <span className="font-medium text-foreground">Rationale: </span>
+            <span className="font-medium text-foreground">{t("tcs.rationale")}: </span>
             {tc.rationale}
           </p>
         )}
@@ -281,24 +284,24 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
       <SheetFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t">
         {confirmDelete ? (
           <div className="flex items-center gap-2" role="alert">
-            <span className="text-[13px]">Delete {tc.key}?</span>
+            <span className="text-[13px]">{t("tcs.confirmDelete", { key: tc.key })}</span>
             <Button
               variant="destructive"
               size="sm"
               onClick={() =>
                 del.mutate([tc.id], {
                   onSuccess: () => {
-                    toast.success(`${tc.key} deleted`)
+                    toast.success(t("tcs.deleted", { key: tc.key }))
                     onClose()
                   },
                 })
               }
               data-testid="confirm-delete-tc"
             >
-              Delete
+              {t("common.delete")}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-              Keep
+              {t("common.keep")}
             </Button>
           </div>
         ) : (
@@ -308,14 +311,14 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
             onClick={() => setConfirmDelete(true)}
             data-testid="delete-tc"
           >
-            <Trash2 /> Delete
+            <Trash2 /> {t("common.delete")}
           </Button>
         )}
         <div className="flex gap-2">
           <CopyButton
             label="Jira"
-            aria-label="Copy as Markdown (Jira)"
-            getText={() => testCasesToJiraMarkdown([withKeys()])}
+            aria-label={t("br.copyJira")}
+            getText={() => testCasesToJiraMarkdown([withKeys()], out)}
           />
           <Button
             size="sm"
@@ -323,7 +326,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
             disabled={!tc.title.trim() || update.isPending}
             data-testid="save-tc"
           >
-            <Save /> Save
+            <Save /> {t("common.save")}
           </Button>
         </div>
       </SheetFooter>
@@ -341,20 +344,20 @@ function Field({
   id: string
   label: string
   value: string
-  options: readonly string[]
+  options: { value: string; label: string }[]
   onChange: (v: string) => void
 }) {
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-full capitalize">
+        <SelectTrigger id={id} className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {options.map((o) => (
-            <SelectItem key={o} value={o} className="capitalize">
-              {o}
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
             </SelectItem>
           ))}
         </SelectContent>

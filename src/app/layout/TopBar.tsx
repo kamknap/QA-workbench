@@ -1,10 +1,11 @@
 import { LogOut, Menu, Monitor, Moon, Settings, Sun, User } from "lucide-react"
 import { Link, useNavigate } from "react-router"
 import { useActiveProject } from "@/app/providers/active-project"
-import { useOutputLanguage } from "@/app/providers/language"
+import { useI18n } from "@/app/providers/language"
 import { useSession } from "@/app/providers/session"
 import { useTheme, type Theme } from "@/app/providers/theme"
 import { ConfidentialBadge } from "@/components/ConfidentialBadge"
+import { LanguageToggle } from "@/components/LanguageToggle"
 import { PlatformIcon } from "@/components/PlatformIcon"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,12 +18,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { project } = useActiveProject()
-  const { lang, setLang } = useOutputLanguage()
+  const { t } = useI18n()
   const { theme, setTheme } = useTheme()
   const { session, signOut } = useSession()
   const navigate = useNavigate()
@@ -34,7 +33,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         size="icon"
         className="md:hidden"
         onClick={onOpenMenu}
-        aria-label="Open navigation"
+        aria-label={t("top.openNav")}
         data-testid="open-nav"
       >
         <Menu />
@@ -48,40 +47,23 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
               {project.name}
             </span>
             <span className="hidden text-xs text-muted-foreground capitalize sm:inline">
-              · {project.platform}
+              · {t(`platform.${project.platform}`)}
             </span>
             {project.isConfidential && <ConfidentialBadge />}
           </>
         )}
       </div>
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div>
-            <ToggleGroup
-              type="single"
-              size="sm"
-              variant="outline"
-              value={lang}
-              onValueChange={(v) => v && setLang(v as "en" | "pl")}
-              aria-label="AI output language"
-              data-testid="output-language"
-            >
-              <ToggleGroupItem value="en" className="px-2 font-mono text-[11px]">
-                EN
-              </ToggleGroupItem>
-              <ToggleGroupItem value="pl" className="px-2 font-mono text-[11px]">
-                PL
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-        </TooltipTrigger>
-        <TooltipContent>Language of AI output</TooltipContent>
-      </Tooltip>
+      <LanguageToggle />
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="User menu" data-testid="user-menu">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("top.userMenu")}
+            data-testid="user-menu"
+          >
             <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary uppercase">
               {session?.email.charAt(0) ?? <User className="size-3.5" />}
             </span>
@@ -92,22 +74,22 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             {session?.email}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuLabel className="text-xs">Theme</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-xs">{t("top.theme")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as Theme)}>
             <DropdownMenuRadioItem value="light" data-testid="theme-light">
-              <Sun className="size-3.5" /> Light
+              <Sun className="size-3.5" /> {t("theme.light")}
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="dark" data-testid="theme-dark">
-              <Moon className="size-3.5" /> Dark
+              <Moon className="size-3.5" /> {t("theme.dark")}
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="system" data-testid="theme-system">
-              <Monitor className="size-3.5" /> System
+              <Monitor className="size-3.5" /> {t("theme.system")}
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link to="/settings">
-              <Settings /> Settings
+              <Settings /> {t("common.settings")}
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -117,7 +99,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             }}
             data-testid="sign-out"
           >
-            <LogOut /> Sign out
+            <LogOut /> {t("auth.signOut")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

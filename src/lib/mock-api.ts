@@ -45,6 +45,13 @@ const db = {
   links: [...mockLinks] as RequirementTestLink[],
 }
 
+/** A requirement key that another requirement of the project already uses. */
+export class KeyTakenError extends Error {
+  constructor(public key: string) {
+    super(`Key ${key} is already used in this project.`)
+  }
+}
+
 export class MockLlmError extends Error {
   constructor(public code: "invalid_model_output" | "rate_limited") {
     super(
@@ -137,7 +144,7 @@ export const api = {
       (x) =>
         x.projectId === r.projectId && x.key.toLowerCase() === r.key.toLowerCase() && x.id !== r.id,
     )
-    if (clash) return Promise.reject(new Error(`Key ${r.key} is already used in this project.`))
+    if (clash) return Promise.reject(new KeyTakenError(r.key))
     const saved = requirementSchema.parse({ ...r, id: r.id ?? newId("r") })
     const i = db.requirements.findIndex((x) => x.id === saved.id)
     if (i >= 0) db.requirements[i] = saved
