@@ -2,6 +2,7 @@ import { Bug, Check, PenLine } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
+import { NoProjectState } from "@/components/NoProjectState"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
@@ -18,21 +19,20 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { api } from "@/lib/mock-api"
+import { api } from "@/lib/prototype-api"
 import { useAssets, useSaveBugReport } from "@/lib/queries"
 import type { BugReport, BugReportDraft } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
-import { mockRawNotes } from "@/mocks/bug-reports"
 import { BugReportEditor } from "./BugReportEditor"
 import { BugReportHistory } from "./BugReportHistory"
 
 const NO_ENV = "__none"
 
 export function BugReportPage() {
-  const { project } = useActiveProject()
+  const { project, isLoading } = useActiveProject()
   const { lang } = useOutputLanguage()
   const { t } = useI18n()
-  const [notes, setNotes] = useState(mockRawNotes)
+  const [notes, setNotes] = useState("")
   const [env, setEnv] = useState<string>(NO_ENV)
   const [device, setDevice] = useState<string>(NO_ENV)
   const [selected, setSelected] = useState<string[]>(["a-3"])
@@ -42,7 +42,7 @@ export function BugReportPage() {
   const save = useSaveBugReport(project?.id ?? "")
   const { data: assets = [] } = useAssets(project?.id ?? "")
 
-  if (!project) return null
+  if (!project) return isLoading ? null : <NoProjectState />
 
   const draft = gen.state.status === "success" ? gen.state.data : null
   const generate = () => gen.run(notes, lang)

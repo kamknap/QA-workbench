@@ -26,6 +26,9 @@ export type Project = z.infer<typeof projectSchema>
 export const projectAssetSchema = z.object({
   id: z.string(),
   projectId: z.string(),
+  /** Object path in the private "screenshots" bucket: {uid}/{projectId}/{uuid}.{ext}. */
+  storagePath: z.string(),
+  /** Short-lived signed URL for display; empty when it could not be created. */
   url: z.string(),
   caption: z.string(),
 })

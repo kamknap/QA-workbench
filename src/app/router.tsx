@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router"
 import { useActiveProject } from "@/app/providers/active-project"
+import { NoProjectState } from "@/components/NoProjectState"
 import { LoginPage } from "@/features/auth/LoginPage"
 import { ComingSoonPage, NotFoundPage } from "@/features/placeholder/ComingSoonPage"
 import { AppLayout } from "./layout/AppLayout"
@@ -8,7 +9,7 @@ import { placeholderModules } from "./nav"
 function ActiveProjectRedirect() {
   const { project, isLoading } = useActiveProject()
   if (isLoading) return null
-  return <Navigate to={project ? `/projects/${project.id}` : "/settings"} replace />
+  return project ? <Navigate to={`/projects/${project.id}`} replace /> : <NoProjectState />
 }
 
 export const router = createBrowserRouter([
@@ -35,24 +36,6 @@ export const router = createBrowserRouter([
         path: "requirements",
         lazy: async () => ({
           Component: (await import("@/features/requirements/RequirementsPage")).RequirementsPage,
-        }),
-      },
-      {
-        path: "test-cases",
-        lazy: async () => ({
-          Component: (await import("@/features/test-cases/TestCasesPage")).TestCasesPage,
-        }),
-      },
-      {
-        path: "scenarios",
-        lazy: async () => ({
-          Component: (await import("@/features/scenarios/ScenariosPage")).ScenariosPage,
-        }),
-      },
-      {
-        path: "coverage",
-        lazy: async () => ({
-          Component: (await import("@/features/coverage/CoveragePage")).CoveragePage,
         }),
       },
       {

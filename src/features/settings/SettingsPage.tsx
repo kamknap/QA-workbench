@@ -8,8 +8,9 @@ import { useTheme, type Theme } from "@/app/providers/theme"
 import { PageHeader, Panel } from "@/components/ModuleLayout"
 import { Button } from "@/components/ui/button"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { api } from "@/lib/mock-api"
+import { api } from "@/lib/prototype-api"
 import { useUsage } from "@/lib/queries"
+import { MINUTE_MS } from "@shared/limits.ts"
 import { cn } from "@/lib/utils"
 
 type Conn =
@@ -48,7 +49,7 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { t, locale, outputSetting, setOutputSetting } = useI18n()
   const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" })
-  const { data: usage } = useUsage()
+  const { data: usage, dataUpdatedAt: usageUpdatedAt } = useUsage()
   const [conn, setConn] = useState<Conn>({ status: "idle" })
   const navigate = useNavigate()
 
@@ -59,6 +60,7 @@ export function SettingsPage() {
   }
 
   const calls = usage?.calls ?? []
+  const now = usage ? usageUpdatedAt : 0
   const tokens = calls.reduce((s, c) => s + c.inputTokens + c.outputTokens, 0)
 
   return (
@@ -117,7 +119,11 @@ export function SettingsPage() {
                 used={calls.length}
                 limit={usage.limits.perDay}
               />
-              <Meter label={t("settings.callsMinute")} used={0} limit={usage.limits.perMinute} />
+              <Meter
+                label={t("settings.callsMinute")}
+                used={calls.filter((c) => Date.parse(c.createdAt) > now - MINUTE_MS).length}
+                limit={usage.limits.perMinute}
+              />
               <p className="text-[12px] text-muted-foreground">
                 {t("settings.tokensNote", { tokens: tokens.toLocaleString(locale) })}
               </p>
@@ -151,7 +157,7 @@ export function SettingsPage() {
               </tr>
             </thead>
             <tbody>
-              {[...calls].reverse().map((c, i) => (
+              {calls.map((c, i) => (
                 <tr key={i} className="border-b last:border-0">
                   <td className="px-3 py-1.5 font-mono text-[12px] text-muted-foreground">
                     {time.format(new Date(c.createdAt))}
@@ -252,8 +258,7 @@ export function SettingsPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              signOut()
-              navigate("/login")
+              void signOut().then(() => navigate("/login"))
             }}
             data-testid="settings-sign-out"
           >

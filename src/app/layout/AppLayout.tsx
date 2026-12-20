@@ -8,11 +8,12 @@ import { SidebarNav } from "./SidebarNav"
 import { TopBar } from "./TopBar"
 
 export function AppLayout() {
-  const { session } = useSession()
+  const { session, isLoading } = useSession()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
   const { t } = useI18n()
 
+  if (isLoading) return <div className="min-h-dvh bg-chrome" aria-busy="true" />
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
 
   return (

@@ -177,7 +177,7 @@ Input: changelog / release notes / change description. Uses project test cases. 
 ## 7. Testing and quality
 
 - Unit (Vitest): exporters, BVA/EP calculators, Zod schemas, prompt builders.
-- E2E (pytest-playwright, `tests/e2e`): login, project CRUD, each module happy path + one error path, confidential blocking, mobile viewport smoke. LLM in mock mode. Test user credentials from CI secrets.
+- E2E (pytest-playwright, `tests/e2e`): login, project CRUD, each module happy path + one error path, confidential blocking, RLS isolation between two users, mobile viewport smoke. LLM in mock mode. CI runs them against a local Supabase stack (`supabase start`) whose test users come from `supabase/seed.sql`, so no credentials are needed in CI and production data is never touched.
 - CI (GitHub Actions): lint, typecheck, unit, build, E2E on every PR. Deploy of migrations and functions on merge to `main` via Supabase CLI with `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` repo secrets.
 - README: what it is, screenshots, architecture diagram, how to run locally, test strategy. It is a portfolio piece.
 
@@ -185,7 +185,7 @@ Input: changelog / release notes / change description. Uses project test cases. 
 
 Checked on 2026-12-20; re-check before relying on them.
 - **Gemini API free tier**: Google's pricing page marks free-tier content as "Used to improve our products: Yes" (paid tier: No). See https://ai.google.dev/gemini-api/docs/pricing and https://ai.google.dev/gemini-api/docs/logs-policy. Consequence: even non-confidential projects must not contain personal data, credentials or client secrets. The Project context page states this next to the confidential switch. A paid key or a local model (2.2) lifts it.
-- **Supabase free plan**: a project is paused after 7 days of low activity and can be restored for up to a year (https://supabase.com/docs/guides/platform/free-project-pausing). Decide in Stage 1: accept manual restore, or add a scheduled GitHub Actions workflow that makes a small authenticated request every few days.
+- **Supabase free plan**: a project is paused after 7 days of low activity and can be restored for up to a year (https://supabase.com/docs/guides/platform/free-project-pausing). Decided in Stage 1: a scheduled GitHub Actions workflow makes a small request every 3 days.
 
 ## 7b. Backlog (not scheduled)
 
@@ -213,10 +213,10 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] **Stop. Owner reviews the prototype and requests changes. Iterate until approved.** Accepted by the owner on 2026-12-20 (PRs #1–#4).
 
 ### Stage 1 — Foundation + Bug Report Polisher
-- [ ] Supabase migrations: `projects`, `project_assets`, `requirements`, `bug_reports`, `llm_usage`, RLS, storage bucket + policies.
-- [ ] Auth flow, protected routes.
-- [ ] Project context CRUD (incl. environments, devices) + screenshot upload.
-- [ ] Requirements (5.0): page + compact list in Project context.
+- [x] Supabase migrations: `projects`, `project_assets`, `requirements`, `bug_reports`, `llm_usage`, RLS, storage bucket + policies.
+- [x] Auth flow, protected routes.
+- [x] Project context CRUD (incl. environments, devices) + screenshot upload.
+- [x] Requirements (5.0): page + compact list in Project context.
 - [ ] Edge Function `llm`: auth + allowlist, task registry, confidential check, Gemini provider, Zod validation, retries, usage logging, limits, mock mode; tasks `system.ping`, `bug_report.polish`.
 - [ ] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
 - [ ] Bug Report Polisher module (5.1) with history and manual entry.
@@ -254,3 +254,13 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-20 · Visual direction changed from "Graphite" to "Notebook": Google Sans Flex + Google Sans Code (OFL, via @fontsource), flat chrome with an inset rounded workspace sheet, panels as notebook cells with a run marker gutter, pill buttons, Google-style blue. · Owner: Graphite looked like every AI-made project; wanted a technical, minimal look like Google Colab.
 - 2026-12-20 · The EN/PL toggle translates the whole interface, not only AI output. Own typed flat-key dictionaries in `src/i18n/` (no i18n library); AI output follows the interface language unless overridden in Settings; exports use the output language. · Owner: switching only the AI output language felt broken; the interface should switch too. A ~300-key app does not need a library, and typed keys catch missing translations at build time.
 - 2026-12-20 · Stage 0 prototype accepted; Stage 1 started. · Owner approved after PRs #1–#4.
+- 2026-12-20 · Stage 1 plan: 4 PRs (Supabase foundation; `llm` function + Settings; Bug Report end to end; deploy, keepalive, README). · Approved by the owner with all recommendations below.
+- 2026-12-20 · E2E in CI run against a local Supabase stack with seeded test users, not the hosted project. · No credentials in CI, no test rows in production, deterministic data.
+- 2026-12-20 · Free-plan pausing: keepalive GitHub Actions workflow every 3 days (PR 4). · Owner prefers no manual restores.
+- 2026-12-20 · Scenarios, Test cases and Coverage are disabled with a "Stage 2" badge until `test_cases` exists; requirement lists hide the linked count and "Generate scenarios" (`src/app/features.ts`). · Owner: prototype data must not mix with real data.
+- 2026-12-20 · Migrations and functions deploy automatically on merge to `main`. · Confirmed by the owner.
+- 2026-12-20 · Frontend uses the Supabase publishable key (`sb_publishable_...`) in `VITE_SUPABASE_ANON_KEY`. · Supabase replaces the legacy anon key; the variable name stays as in CLAUDE.md.
+- 2026-12-20 · A trigger (`check_project_owner`) rejects child rows that point at another user's project. · RLS checks `owner_id` only; without it a user could attach rows to a foreign project id.
+- 2026-12-20 · LLM limits use rolling windows (last 60 s, last 24 h), counted from `llm_usage`; Settings shows the same windows. · No extra table and no time-zone question for "today".
+- 2026-12-20 · Screenshots are resized in the browser to 2048 px on the longer edge (WebP, JPEG fallback) and kept under 4 MB; the bucket enforces 4 MB and PNG/JPEG/WebP. · Fits the function's per-image limit and the 1 GB free Storage.
+- 2026-12-20 · `src/lib/api.ts` replaces the Stage 0 mock API with the same signatures; `src/lib/prototype-api.ts` keeps fixtures only for the AI calls (until the `llm` function) and the disabled Stage 2 screens. · Screens did not need to change.

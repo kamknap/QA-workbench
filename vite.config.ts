@@ -9,6 +9,10 @@ export default defineConfig({
   // (≈210 kB gzip). Pages are lazy-loaded; revisit if the main chunk keeps growing.
   build: { chunkSizeWarningLimit: 800 },
   resolve: {
-    alias: { "@": path.resolve(import.meta.dirname, "src") },
+    alias: {
+      "@": path.resolve(import.meta.dirname, "src"),
+      // Zod schemas and constants shared with the llm Edge Function (CLAUDE.md layout).
+      "@shared": path.resolve(import.meta.dirname, "supabase/functions/_shared"),
+    },
   },
 })
