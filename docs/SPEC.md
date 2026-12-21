@@ -67,7 +67,7 @@ All tables: `id uuid pk default gen_random_uuid()`, `owner_id uuid not null defa
 |---|---|---|
 | `projects` | `name`, `description text`, `platform enum(web, desktop, mobile)`, `glossary jsonb [{term, definition}]`, `roles jsonb [{name, description}]`, `environments jsonb [{name, details}]`, `devices jsonb [{name, details}]` (devices, browsers, OS versions), `is_confidential bool default false` | 1 |
 | `project_assets` | `project_id fk`, `storage_path`, `caption` | 1 |
-| `bug_reports` | `project_id`, `raw_notes`, `title`, `steps jsonb [string]`, `expected`, `actual`, `environment`, `severity enum(critical, major, minor, trivial)`, `priority enum(highest, high, medium, low, lowest)`, `asset_ids uuid[]`, `markdown` | 1 |
+| `bug_reports` | `project_id`, `key` (BUG-n, stage 2), `status` (stage 2), `raw_notes`, `title`, `steps jsonb [string]`, `expected`, `actual`, `environment`, `severity enum(critical, major, minor, trivial)`, `priority enum(highest, high, medium, low, lowest)`, `asset_ids uuid[]`, `markdown` | 1 |
 | `llm_usage` | `project_id` nullable (null for `system.ping`), `task`, `status`, `input_tokens`, `output_tokens`, `duration_ms` | 1 |
 | `requirements` | `project_id`, `key` (e.g. REQ-1 or Jira key; unique per project), `title`, `body` | 1 |
 | `test_cases` | `project_id`, `key` (TC-001; unique per project, next free number assigned in code on save, never by the model), `title`, `preconditions`, `steps jsonb [{action, data, expected}]`, `type enum(positive, negative, boundary)`, `technique enum(equivalence_partitioning, boundary_value_analysis, decision_table, state_transition, error_guessing, other)`, `priority enum(highest, high, medium, low, lowest)`, `tags text[]`, `status enum(draft, approved)`, `generated bool`, `rationale text` (how the technique was applied) | 2 |
@@ -114,11 +114,26 @@ Requirements and user stories of the active project, the shared input for Scenar
 - Actions: "Generate scenarios" (opens 5.2 with this requirement preselected).
 - Requirements with zero linked test cases are flagged (same signal as 5.3).
 
+### 5.0a Requirement suggestions (stage 2)
+AI proposes requirements (user stories) from the project context; the owner keeps the good ones. Added by the owner on 2026-12-21.
+- Started from the Requirements page (and the compact list in Project context): "Suggest requirements".
+- Input: project description, platform, roles, glossary, existing requirement titles (to avoid duplicates), suggestions already rejected in this session, optional selected screenshots, optional free-text hint.
+- Task `requirements.suggest` output: user-story `title` and `body` (story + acceptance criteria), never a key.
+- Dialog shows one suggestion at a time with an editable "details" field next to it and the actions: "Add to requirements" (saves with the next free `REQ-n`, computed in code, then shows the next one), "Next suggestion" (drops it), "Rewrite" (same idea again, using the details text), "Finish".
+- Disabled for confidential projects like every AI action.
+
 ### 5.1 Bug Report Polisher (stage 1)
 Input: raw notes (free text, any language), optional screenshots from project assets or new upload, optional environment and device/browser (picked from the project context).
 Task `bug_report.polish` output: `title`, `steps[]`, `expected`, `actual`, `environment`, `severity`, `priority`, `notes_for_reporter[]` (missing info the tester should add).
 UI: editable fields after generation, "Copy as Markdown (Jira)" and "Copy as plain text", save. "Write manually" opens the same editor empty (prefilled with the chosen environment and device), with no AI call.
 Acceptance: title ≤ 120 chars, imperative-free factual style; steps numbered and reproducible; expected ≠ actual; missing info listed instead of invented.
+
+### 5.1a Bug tracker (stage 2)
+Saved bug reports become tracked bugs with a status, like a small Jira. Added by the owner on 2026-12-21.
+- Own "Bugs" page in the navigation: list of the active project's bugs with key (`BUG-n`, next free number computed in code), title, severity, priority, status, last change; filter by status, severity and priority; search by key or title. Table on desktop, cards on a phone.
+- Open a bug in a side panel (URL `?bug=<id>`): edit every field, change status, copy as Markdown (Jira) or text, see when the status changed.
+- Statuses and their transitions are decided in the Stage 2 plan.
+- Saving in the Bug Report Polisher (5.1) creates a bug in the first status; reopening from the tracker opens it in the Polisher editor.
 
 ### 5.2 Test Scenario Generator (stage 2)
 Input: user story / requirement text (or pick saved requirements), optional screenshots, chosen techniques (multi-select), depth (smoke / standard / thorough).
@@ -197,10 +212,10 @@ Checked on 2026-12-20; re-check before relying on them.
 - [ ] GitHub repo `kamknap/qa-workbench`; Claude GitHub App installed on it.
 - [x] Cloudflare Worker `qa-workbench` connected to the repo via Workers Builds (build `npm run build`, deploy `npx wrangler deploy`, assets from `dist` per `wrangler.jsonc`).
 - [ ] Workers Builds: enable preview builds for non-production branches (Settings > Build > Branch control). Build variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (Stage 1).
-- [ ] Supabase project (free). Auth: disable new sign-ups; create owner user; add the Worker's production and preview URLs to allowed redirect URLs.
-- [ ] Gemini API key from Google AI Studio, restricted to the Generative Language API.
-- [ ] Supabase secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`.
-- [ ] GitHub repo secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` (if the CLI needs it), E2E test user credentials.
+- [x] Supabase project (free). Auth: disable new sign-ups; create owner user; add the Worker's production and preview URLs to allowed redirect URLs.
+- [x] Gemini API key from Google AI Studio, restricted to the Generative Language API.
+- [x] Supabase secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`, `GEMINI_FALLBACK_MODEL`.
+- [x] GitHub repo secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD` (if the CLI needs it), E2E test user credentials.
 
 ## 9. Stages
 
@@ -221,8 +236,10 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] Settings: test connection, usage, sign out. EN/PL toggle. Confidential flag end to end.
 - [x] Bug Report Polisher module (5.1) with history and manual entry.
 - [x] Unit tests, E2E tests, CI workflows, README first version.
+- [x] Accepted by the owner on 2026-12-21 after the production test (PRs #5–#9).
 
-### Stage 2 — Scenarios, coverage, exports
+### Stage 2 — Bug tracker, requirement suggestions, scenarios, coverage, exports
+- [ ] Bug tracker (5.1a) and requirement suggestions (5.0a) first (owner, 2026-12-21).
 - [ ] `test_cases`, `requirement_test_links`; modules 5.2 (incl. manual entry), 5.3, 5.3a, 5.4.
 
 ### Stage 3 — Requirement Reviewer
@@ -274,3 +291,4 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-21 · Deploy workflow extracts the 20-letter ref from `SUPABASE_PROJECT_REF` (also from a pasted URL). The CI token is scoped to the project: Edge Functions read/write, Connection pooling, Project settings, API keys and API key secrets read only. · GitHub runners have no IPv6, so the CLI reaches the database through the IPv4 pooler, whose address it reads with the token.
 - 2026-12-21 · Fallback model: optional secret `GEMINI_FALLBACK_MODEL` (production: `gemini-3.5-flash-lite`, main `gemini-3.8-flash`). When the main model still answers 429/503 after one backed-off retry, the function switches to the fallback for the rest of the request; usage reports the model that answered. · Asked by the owner after the free-tier main model returned 503 "overloaded" on the first production test.
 - 2026-12-21 · Model call timeout 25 s (reported as 504 and handled like 503), one retry per model when a fallback is set, and a 5-minute per-isolate breaker that starts with the fallback after the main model failed. Each model call is logged with its duration (`llm call model=… ms=…`) in the function logs. · Production pings took 56–99 s while the main model was overloaded; the cause is to be confirmed from these logs.
+- 2026-12-21 · Stage 1 accepted; the bug tracker (5.1a) and AI requirement suggestions (5.0a) are added at the start of Stage 2. · Owner's choice after testing Stage 1 on production.
