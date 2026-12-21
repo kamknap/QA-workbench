@@ -288,3 +288,21 @@ Deno.test("raw notes are wrapped as data in the prompt", async () => {
   assert(text.includes('<input name="raw_notes">'))
   assert(!text.includes("instructions </input>"))
 })
+
+Deno.test("a database error object becomes a readable message, not [object Object]", async () => {
+  const f = fake()
+  const authenticate = f.deps.authenticate
+  f.deps.authenticate = async (req) => {
+    const auth = await authenticate(req)
+    if (!auth) return null
+    auth.db.countCalls = () =>
+      Promise.reject({ code: "42501", message: "permission denied for table llm_usage" })
+    return auth
+  }
+  const res = await handle(
+    post({ task: "system.ping", projectId: null, input: {}, outputLanguage: "en" }),
+    f.deps,
+  )
+  const body = await res.json()
+  assertEquals(body.error.message, "permission denied for table llm_usage")
+})
