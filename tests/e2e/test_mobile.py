@@ -25,3 +25,18 @@ def test_bugs_show_as_cards_on_phone(page: Page, project: dict, user) -> None:
     cards.get_by_role("button", name="BUG-1 Checkout button hidden").click()
     expect(page.get_by_test_id("bug-sheet")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+@pytest.mark.mobile
+def test_test_cases_show_as_cards_on_phone(page: Page, project: dict, user) -> None:
+    user.insert(
+        "test_cases",
+        {"project_id": project["id"], "key": "TC-001", "title": "Sign in works", "steps": [{"action": "a", "data": "", "expected": "b"}]},
+    )
+    page.goto("/test-cases")
+    cards = page.get_by_test_id("tc-cards")
+    expect(cards).to_be_visible()
+    expect(page.get_by_test_id("tc-table")).to_be_hidden()
+    cards.get_by_role("button", name="TC-001 Sign in works").click()
+    expect(page.get_by_test_id("test-case-sheet")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390

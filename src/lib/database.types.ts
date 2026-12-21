@@ -263,6 +263,53 @@ export type Database = {
         }
         Relationships: []
       }
+      requirement_test_links: {
+        Row: {
+          created_at: string
+          owner_id: string
+          project_id: string
+          requirement_id: string
+          test_case_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          owner_id?: string
+          project_id: string
+          requirement_id: string
+          test_case_id: string
+        }
+        Update: {
+          created_at?: string
+          owner_id?: string
+          project_id?: string
+          requirement_id?: string
+          test_case_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_test_links_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_test_links_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "requirements"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_test_links_test_case_id_fkey"
+            columns: ["test_case_id"]
+            isOneToOne: false
+            referencedRelation: "test_cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requirements: {
         Row: {
           body: string
@@ -305,6 +352,72 @@ export type Database = {
           },
         ]
       }
+      test_cases: {
+        Row: {
+          created_at: string
+          generated: boolean
+          id: string
+          key: string
+          owner_id: string
+          preconditions: string
+          priority: Database["public"]["Enums"]["priority"]
+          project_id: string
+          rationale: string
+          status: Database["public"]["Enums"]["test_status"]
+          steps: NonNullable<Json>
+          tags: string[]
+          technique: Database["public"]["Enums"]["test_technique"]
+          title: string
+          type: Database["public"]["Enums"]["test_type"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          generated?: boolean
+          id?: string
+          key: string
+          owner_id?: string
+          preconditions?: string
+          priority?: Database["public"]["Enums"]["priority"]
+          project_id: string
+          rationale?: string
+          status?: Database["public"]["Enums"]["test_status"]
+          steps?: NonNullable<Json>
+          tags?: string[]
+          technique?: Database["public"]["Enums"]["test_technique"]
+          title: string
+          type?: Database["public"]["Enums"]["test_type"]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          generated?: boolean
+          id?: string
+          key?: string
+          owner_id?: string
+          preconditions?: string
+          priority?: Database["public"]["Enums"]["priority"]
+          project_id?: string
+          rationale?: string
+          status?: Database["public"]["Enums"]["test_status"]
+          steps?: NonNullable<Json>
+          tags?: string[]
+          technique?: Database["public"]["Enums"]["test_technique"]
+          title?: string
+          type?: Database["public"]["Enums"]["test_type"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_cases_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -318,6 +431,15 @@ export type Database = {
       platform: "web" | "desktop" | "mobile"
       priority: "highest" | "high" | "medium" | "low" | "lowest"
       severity: "critical" | "major" | "minor" | "trivial"
+      test_status: "draft" | "approved"
+      test_technique:
+        | "equivalence_partitioning"
+        | "boundary_value_analysis"
+        | "decision_table"
+        | "state_transition"
+        | "error_guessing"
+        | "other"
+      test_type: "positive" | "negative" | "boundary"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -434,6 +556,16 @@ export const Constants = {
       platform: ["web", "desktop", "mobile"],
       priority: ["highest", "high", "medium", "low", "lowest"],
       severity: ["critical", "major", "minor", "trivial"],
+      test_status: ["draft", "approved"],
+      test_technique: [
+        "equivalence_partitioning",
+        "boundary_value_analysis",
+        "decision_table",
+        "state_transition",
+        "error_guessing",
+        "other",
+      ],
+      test_type: ["positive", "negative", "boundary"],
     },
   },
 } as const

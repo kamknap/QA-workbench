@@ -58,7 +58,7 @@ export const moduleNav: NavItem[] = [
     icon: ClipboardList,
     testId: "nav-requirements",
   },
-  // Stage 2 screens exist as prototypes but stay disabled until test_cases is in the database.
+  // The Scenario generator stays a disabled prototype until Stage 2 part B2.
   {
     labelKey: "nav.scenarios",
     to: "/scenarios",
@@ -71,16 +71,12 @@ export const moduleNav: NavItem[] = [
     labelKey: "nav.testCases",
     to: "/test-cases",
     icon: TestTubes,
-    stage: 2,
-    disabled: true,
     testId: "nav-test-cases",
   },
   {
     labelKey: "nav.coverage",
     to: "/coverage",
     icon: Grid3x3,
-    stage: 2,
-    disabled: true,
     testId: "nav-coverage",
   },
   {

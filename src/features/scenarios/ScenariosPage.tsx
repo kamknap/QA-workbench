@@ -18,7 +18,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { api } from "@/lib/prototype-api"
 import { CopyButton } from "@/components/CopyButton"
 import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
-import { useRequirements, useSaveTestCases, useTestCases } from "@/lib/queries"
+import { toNewTestCase } from "@/lib/api"
+import { useRequirements, useCreateTestCases, useTestCases } from "@/lib/queries"
 import { nextTestCaseKey } from "@/lib/requirement-key"
 import { techniqueSchema, type Technique, type TestCase } from "@/lib/schemas"
 import { mockScenarioInput } from "@/mocks/test-cases"
@@ -52,7 +53,7 @@ export function ScenariosPage() {
   const gen = useGenerate((_input: string, signal: AbortSignal) =>
     api.generateScenarios(_input, signal),
   )
-  const save = useSaveTestCases(project?.id ?? "")
+  const save = useCreateTestCases(project?.id ?? "")
   const navigate = useNavigate()
 
   if (!project) return null
@@ -98,10 +99,15 @@ export function ScenariosPage() {
 
   const saveAccepted = () =>
     save.mutate(
-      accepted.map((c) => ({ ...c, status: "approved" as const })),
+      accepted.map((c) =>
+        toNewTestCase(
+          { ...c, status: "approved" },
+          requirements.filter((r) => c.requirementKeys.includes(r.key)).map((r) => r.id),
+        ),
+      ),
       {
-        onSuccess: (n) => {
-          toast.success(tp("sc.saved", n), {
+        onSuccess: (saved) => {
+          toast.success(tp("sc.saved", saved.length), {
             action: { label: t("sc.openCoverage"), onClick: () => navigate("/coverage") },
           })
           gen.reset()

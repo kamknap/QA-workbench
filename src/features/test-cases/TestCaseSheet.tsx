@@ -24,8 +24,15 @@ import {
 } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { toNewTestCase } from "@/lib/api"
 import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
-import { useDeleteTestCases, useLinks, useRequirements, useUpdateTestCase } from "@/lib/queries"
+import {
+  useCreateTestCases,
+  useDeleteTestCases,
+  useLinks,
+  useRequirements,
+  useUpdateTestCase,
+} from "@/lib/queries"
 import {
   prioritySchema,
   techniqueSchema,
@@ -36,7 +43,10 @@ import {
   type TestType,
 } from "@/lib/schemas"
 
-/** View and edit one saved test case. Used by the Test cases page and Coverage. */
+/**
+ * View and edit one test case. Used by the Test cases page and Coverage.
+ * A case with an empty id is new ("Add test case"): saving creates it with the next TC-nnn.
+ */
 export function TestCaseSheet({
   testCase,
   onClose,
@@ -59,14 +69,17 @@ export function TestCaseSheet({
 
 function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }) {
   const { data: requirements = [] } = useRequirements(initial.projectId)
-  const { data: links = [] } = useLinks()
+  const { data: links = [] } = useLinks(initial.projectId)
   const { t } = useI18n()
   const { lang: out } = useOutputLanguage()
   const [tc, setTc] = useState(initial)
   const [reqIds, setReqIds] = useState(() =>
     links.filter((l) => l.testCaseId === initial.id).map((l) => l.requirementId),
   )
+  const [tagsText, setTagsText] = useState(initial.tags.join(", "))
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const isNew = initial.id === ""
+  const create = useCreateTestCases(initial.projectId)
   const update = useUpdateTestCase(initial.projectId)
   const del = useDeleteTestCases(initial.projectId)
   const set = <K extends keyof TestCase>(k: K, v: TestCase[K]) =>
@@ -78,25 +91,45 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
     )
   const withKeys = (): TestCase => ({
     ...tc,
+    tags: tagsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
     requirementKeys: requirements.filter((r) => reqIds.includes(r.id)).map((r) => r.key),
   })
 
-  const save = () =>
+  const onError = (e: Error) => toast.error(t("common.errorWith", { error: e.message }))
+  const save = () => {
+    const next = withKeys()
+    if (isNew) {
+      create.mutate([toNewTestCase(next, reqIds)], {
+        onSuccess: ([saved]) => {
+          toast.success(t("req.added", { key: saved?.key ?? "" }))
+          onClose()
+        },
+        onError,
+      })
+      return
+    }
     update.mutate(
-      { tc: withKeys(), requirementIds: reqIds },
+      { tc: next, requirementIds: reqIds },
       {
         onSuccess: () => {
           toast.success(t("tcs.saved", { key: tc.key }))
           onClose()
         },
+        onError,
       },
     )
+  }
 
   return (
     <>
       <SheetHeader className="border-b pr-12">
         <SheetTitle className="flex items-baseline gap-2 font-normal">
-          <span className="font-mono text-[13px] text-muted-foreground">{tc.key}</span>
+          <span className="font-mono text-[13px] text-muted-foreground">
+            {isNew ? t("tcs.newKey") : tc.key}
+          </span>
           <span className="truncate">{tc.title || t("tcs.untitled")}</span>
         </SheetTitle>
         <SheetDescription>
@@ -168,16 +201,8 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
             <Label htmlFor="tc-tags">{t("tcs.tags")}</Label>
             <Input
               id="tc-tags"
-              value={tc.tags.join(", ")}
-              onChange={(e) =>
-                set(
-                  "tags",
-                  e.target.value
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                )
-              }
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
               placeholder={t("tcs.tagsPlaceholder")}
             />
           </div>
@@ -282,7 +307,9 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
       </div>
 
       <SheetFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t">
-        {confirmDelete ? (
+        {isNew ? (
+          <span />
+        ) : confirmDelete ? (
           <div className="flex items-center gap-2" role="alert">
             <span className="text-[13px]">{t("tcs.confirmDelete", { key: tc.key })}</span>
             <Button
@@ -294,6 +321,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
                     toast.success(t("tcs.deleted", { key: tc.key }))
                     onClose()
                   },
+                  onError,
                 })
               }
               data-testid="confirm-delete-tc"
@@ -323,7 +351,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
           <Button
             size="sm"
             onClick={save}
-            disabled={!tc.title.trim() || update.isPending}
+            disabled={!tc.title.trim() || update.isPending || create.isPending}
             data-testid="save-tc"
           >
             <Save /> {t("common.save")}

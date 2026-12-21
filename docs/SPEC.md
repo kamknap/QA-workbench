@@ -150,7 +150,7 @@ All saved test cases of the active project: table on desktop, cards on a phone; 
 ### 5.4 Exports (stage 2, extended later)
 Pure functions in `src/lib/exporters/` with unit tests:
 - Generic CSV (one row per step, test fields repeated or blank per option).
-- Xray CSV and TestRail CSV: verify current import column conventions in their docs; keep column mapping in one config object.
+- Xray CSV and TestRail CSV: backlog (7b). When added, verify current import column conventions in their docs and keep the column mapping in one config object.
 - Gherkin `.feature`: one Feature per requirement, Scenario per test case; Scenario Outline + Examples for BVA/EP data.
 - Markdown for Jira (single case and full list).
 Stage 4–5 add: pytest files, Postman Collection v2.1.
@@ -205,6 +205,7 @@ Checked on 2026-12-20; re-check before relying on them.
 ## 7b. Backlog (not scheduled)
 
 - Export and import of a whole project as JSON (backup, since the free database can be paused or lost).
+- Xray CSV and TestRail CSV exports (5.4): postponed by the owner on 2026-12-21; Stage 2 ships generic CSV, Gherkin and Markdown.
 - Stale-test signal: flag test cases linked to a requirement that changed after the test case was last updated.
 
 ## 8. Manual setup (owner)
@@ -294,3 +295,5 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-21 · Stage 1 accepted; the bug tracker (5.1a) and AI requirement suggestions (5.0a) are added at the start of Stage 2. · Owner's choice after testing Stage 1 on production.
 - 2026-12-21 · Bug tracker (5.1a): enum `bug_status` (new, in_progress, ready_for_retest, closed, reopened, rejected) with free transitions; `bug_reports.key` (`BUG-n`, unique per project, computed in code like requirement keys, one retry on a unique violation); history in `bug_status_changes`, written only by an `AFTER INSERT OR UPDATE OF status` trigger (clients may read, insert is allowed by RLS but never needed). Existing reports were backfilled with keys and a "created as New" history row. "Open in Bug Report" passes the report through router navigation state, not the URL. · Owner's answers to the Stage 2 plan: full history, Jira-like statuses.
 - 2026-12-21 · Requirement suggestions (5.0a): task `requirements.suggest` returns 3 suggestions per call (1 for a rewrite); the function loads the existing requirement titles through RLS and the client sends the titles shown in this session as `exclude`; all of them, the hint and the details are wrapped as `<input>` data. The client still drops duplicates in code (case and punctuation ignored) and fetches the next batch when the last queued suggestion is shown. Added suggestions get the next free `REQ-n` with one retry on a key race; the title and body can be edited before adding. The screenshot picker is shared with Bug Report. · Owner's answers to the Stage 2 plan: 3 per call, screenshots optional.
+- 2026-12-21 · Stage 2 part B plan (https://claude.ai/artifact/8DD2CkYH8GMnhhnEADaFPc) approved: B1 library on the database, B2 scenario generator, B3 coverage and exports, one PR each. Depth smoke 3–5 / standard 6–10 / thorough 10–20 cases per call; at most 5 requirements per generation; test case statuses stay draft/approved; Xray and TestRail exports go to the backlog. · Owner's answers.
+- 2026-12-21 · B1: `test_cases` (enums `test_type`, `test_technique`, `test_status`; key `TC-nnn` checked by a constraint and unique per project; steps as a jsonb array) and `requirement_test_links` (primary key on both ids, with `project_id` and `owner_id` so RLS and one-query loading work; a trigger refuses links whose requirement or test case is in another project). Links are inserted and deleted, never updated. New cases get keys in code (`createTestCases`, one retry on a key race), shared by "Add test case" and the coming generator. Test cases and Coverage are enabled; Scenarios stays a disabled prototype until B2 (`SCENARIOS_ENABLED`). · Keeps the Stage 1 patterns (keys in code, RLS by owner, explicit grants).
