@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { TEST_CASES_ENABLED } from "@/app/features"
+import { SCENARIOS_ENABLED, TEST_CASES_ENABLED } from "@/app/features"
 import { useDeleteRequirement, useLinks, useRequirements } from "@/lib/queries"
 import { nextRequirementKey } from "@/lib/requirement-key"
 import { cn } from "@/lib/utils"
@@ -31,7 +31,7 @@ export function RequirementList({
   compact?: boolean
 }) {
   const { data: requirements = [], isLoading } = useRequirements(projectId)
-  const { data: links = [] } = useLinks()
+  const { data: links = [] } = useLinks(projectId)
   const del = useDeleteRequirement(projectId)
   const navigate = useNavigate()
   const { t, tp } = useI18n()
@@ -143,7 +143,7 @@ export function RequirementList({
                     <DropdownMenuItem onSelect={() => setEditing({ draft: r, n: Date.now() })}>
                       <Pencil /> {t("common.edit")}
                     </DropdownMenuItem>
-                    {TEST_CASES_ENABLED && (
+                    {SCENARIOS_ENABLED && (
                       <DropdownMenuItem onSelect={() => navigate(`/scenarios?requirement=${r.id}`)}>
                         <ListChecks /> {t("req.generate")}
                       </DropdownMenuItem>

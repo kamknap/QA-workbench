@@ -135,6 +135,7 @@ export const pl: Messages<typeof en> = {
   "errors.unauthorized.title": "Sesja wygasła",
   "filter.requirement": "Wymaganie",
   "filter.status": "Status",
+  "filter.tag": "Tag",
   "filter.technique": "Technika",
   "filter.type": "Typ",
   "gen.cancel": "Anuluj",
@@ -398,6 +399,7 @@ export const pl: Messages<typeof en> = {
   "tc.preconditions": "Warunki wstępne",
   "tc.stepField": "{field}, krok {n}",
   "tc.testData": "Dane testowe",
+  "tcl.add": "Dodaj przypadek testowy",
   "tcl.approve": "Zatwierdź",
   "tcl.col.key": "Klucz",
   "tcl.confirmDelete": {
@@ -415,9 +417,9 @@ export const pl: Messages<typeof en> = {
   },
   "tcl.description":
     "Wszystkie zapisane przypadki testowe tego projektu. Otwórz przypadek, aby go edytować.",
-  "tcl.emptyBody": "Wygeneruj je z wymagania albo napisz ręcznie w zakładce",
+  "tcl.emptyBody":
+    "Dodaj przypadek ręcznie przyciskiem „Dodaj przypadek testowy”. Generator scenariuszy z AI będzie następny.",
   "tcl.emptyTitle": "Brak przypadków testowych",
-  "tcl.new": "Wygeneruj lub napisz nowe",
   "tcl.noMatch": "Żaden przypadek testowy nie pasuje do filtrów",
   "tcl.noRequirement": "brak wymagania",
   "tcl.search": "Szukaj",
@@ -435,6 +437,7 @@ export const pl: Messages<typeof en> = {
   "tcs.deleted": "Usunięto {key}",
   "tcs.generated": "Wygenerowany",
   "tcs.manual": "Napisany ręcznie",
+  "tcs.newKey": "Nowy",
   "tcs.rationale": "Uzasadnienie",
   "tcs.saved": "Zapisano {key}",
   "tcs.steps": "Kroki",

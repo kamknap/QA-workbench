@@ -1,24 +1,25 @@
 import { Circle, CircleDot } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useActiveProject } from "@/app/providers/active-project"
+import { NoProjectState } from "@/components/NoProjectState"
 import { useI18n } from "@/app/providers/language"
 import { EmptyState, PageHeader } from "@/components/ModuleLayout"
 import { FilterSelect } from "@/components/FilterSelect"
 import { TestCaseSheet } from "@/features/test-cases/TestCaseSheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { buildCoverage, filterTestCases, toggleLink, type CoverageFilter } from "@/lib/coverage"
-import { useLinks, useRequirements, useSetLinks, useTestCases } from "@/lib/queries"
+import { buildCoverage, filterTestCases, type CoverageFilter } from "@/lib/coverage"
+import { useLinks, useRequirements, useToggleLink, useTestCases } from "@/lib/queries"
 import { TECHNIQUE_SHORT, techniqueSchema, testStatusSchema, testTypeSchema } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 
 export function CoveragePage() {
-  const { project } = useActiveProject()
+  const { project, isLoading: projectLoading } = useActiveProject()
   const { t } = useI18n()
   const pid = project?.id ?? ""
   const { data: requirements = [] } = useRequirements(pid)
   const { data: testCases = [] } = useTestCases(pid)
-  const { data: links = [] } = useLinks()
-  const setLinks = useSetLinks()
+  const { data: links = [] } = useLinks(pid)
+  const toggle = useToggleLink(pid)
   const [filter, setFilter] = useState<Required<CoverageFilter>>({
     technique: "all",
     type: "all",
@@ -33,7 +34,7 @@ export function CoveragePage() {
   )
   const uncovered = rows.filter((r) => r.count === 0).length
 
-  if (!project) return null
+  if (!project) return projectLoading ? null : <NoProjectState />
 
   return (
     <div className="grid gap-4">
@@ -162,7 +163,12 @@ export function CoveragePage() {
                             tc: tc.key,
                             req: r.key,
                           })}
-                          onClick={() => setLinks.mutate(toggleLink(links, r.id, tc.id))}
+                          onClick={() =>
+                            toggle.mutate({
+                              link: { requirementId: r.id, testCaseId: tc.id },
+                              linked: !linked,
+                            })
+                          }
                           className="group inline-flex size-9 items-center justify-center hover:bg-muted"
                           data-testid={`cell-${r.key}-${tc.key}`}
                         >

@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { api, type SaveBugReport } from "@/lib/api"
-import { api as prototypeApi } from "@/lib/prototype-api"
+import { api, type NewTestCase, type SaveBugReport } from "@/lib/api"
 import type {
   BugReport,
   BugStatus,
@@ -18,7 +17,7 @@ export const qk = {
   bugHistory: (bugId: string) => ["bug-history", bugId] as const,
   requirements: (pid: string) => ["requirements", pid] as const,
   testCases: (pid: string) => ["test-cases", pid] as const,
-  links: ["links"] as const,
+  links: (pid: string) => ["links", pid] as const,
   usage: ["usage"] as const,
 }
 
@@ -52,6 +51,8 @@ export function useDeleteProject() {
       qc.removeQueries({ queryKey: qk.assets(id) })
       qc.removeQueries({ queryKey: qk.requirements(id) })
       qc.removeQueries({ queryKey: qk.bugReports(id) })
+      qc.removeQueries({ queryKey: qk.testCases(id) })
+      qc.removeQueries({ queryKey: qk.links(id) })
       return qc.invalidateQueries({ queryKey: qk.projects })
     },
   })
@@ -154,40 +155,38 @@ export function useDeleteRequirement(pid: string) {
     mutationFn: (id: string) => api.deleteRequirement(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: qk.requirements(pid) })
-      qc.invalidateQueries({ queryKey: qk.links })
+      qc.invalidateQueries({ queryKey: qk.links(pid) })
     },
   })
 }
 
-// ---- Stage 2 (prototype data until test_cases exists) ----
+// ---- test cases and requirement links (SPEC 5.3a) ----
 
 export const useTestCases = (pid: string) =>
-  useQuery({ queryKey: qk.testCases(pid), queryFn: () => prototypeApi.listTestCases(pid) })
-
-export function useSaveTestCases(pid: string) {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (cases: TestCase[]) => prototypeApi.saveTestCases(cases),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: qk.testCases(pid) })
-      qc.invalidateQueries({ queryKey: qk.links })
-    },
-  })
-}
+  useQuery({ queryKey: qk.testCases(pid), queryFn: () => api.listTestCases(pid), enabled: !!pid })
 
 function useInvalidateTestCases(pid: string) {
   const qc = useQueryClient()
-  return () => {
-    qc.invalidateQueries({ queryKey: qk.testCases(pid) })
-    qc.invalidateQueries({ queryKey: qk.links })
-  }
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.testCases(pid) }),
+      qc.invalidateQueries({ queryKey: qk.links(pid) }),
+    ])
+}
+
+export function useCreateTestCases(pid: string) {
+  const onSuccess = useInvalidateTestCases(pid)
+  return useMutation({
+    mutationFn: (cases: NewTestCase[]) => api.createTestCases(pid, cases),
+    onSuccess,
+  })
 }
 
 export function useUpdateTestCase(pid: string) {
   const onSuccess = useInvalidateTestCases(pid)
   return useMutation({
     mutationFn: (v: { tc: TestCase; requirementIds: string[] }) =>
-      prototypeApi.updateTestCase(v.tc, v.requirementIds),
+      api.updateTestCase(v.tc, v.requirementIds),
     onSuccess,
   })
 }
@@ -196,7 +195,7 @@ export function useSetTestCaseStatus(pid: string) {
   const onSuccess = useInvalidateTestCases(pid)
   return useMutation({
     mutationFn: (v: { ids: string[]; status: TestCase["status"] }) =>
-      prototypeApi.setTestCaseStatus(v.ids, v.status),
+      api.setTestCaseStatus(v.ids, v.status),
     onSuccess,
   })
 }
@@ -204,19 +203,32 @@ export function useSetTestCaseStatus(pid: string) {
 export function useDeleteTestCases(pid: string) {
   const onSuccess = useInvalidateTestCases(pid)
   return useMutation({
-    mutationFn: (ids: string[]) => prototypeApi.deleteTestCases(ids),
+    mutationFn: (ids: string[]) => api.deleteTestCases(ids),
     onSuccess,
   })
 }
 
-export const useLinks = () => useQuery({ queryKey: qk.links, queryFn: prototypeApi.listLinks })
+export const useLinks = (pid: string) =>
+  useQuery({ queryKey: qk.links(pid), queryFn: () => api.listLinks(pid), enabled: !!pid })
 
-export function useSetLinks() {
+/** Links or unlinks one pair, updating the cached links right away. */
+export function useToggleLink(pid: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (links: RequirementTestLink[]) => prototypeApi.setLinks(links),
-    onMutate: (links) => qc.setQueryData(qk.links, links),
-    onSettled: () => qc.invalidateQueries({ queryKey: qk.links }),
+    mutationFn: (v: { link: RequirementTestLink; linked: boolean }) =>
+      api.setLink(pid, v.link, v.linked),
+    onMutate: ({ link, linked }) => {
+      const same = (l: RequirementTestLink) =>
+        l.requirementId === link.requirementId && l.testCaseId === link.testCaseId
+      qc.setQueryData<RequirementTestLink[]>(qk.links(pid), (list = []) =>
+        linked ? [...list.filter((l) => !same(l)), link] : list.filter((l) => !same(l)),
+      )
+    },
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.links(pid) }),
+        qc.invalidateQueries({ queryKey: qk.testCases(pid) }),
+      ]),
   })
 }
 

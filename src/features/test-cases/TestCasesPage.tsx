@@ -1,8 +1,9 @@
-import { CheckCheck, FilePen, ListChecks, Search, Trash2 } from "lucide-react"
+import { CheckCheck, ListChecks, Plus, Search, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
-import { Link, useSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
+import { NoProjectState } from "@/components/NoProjectState"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { CopyButton } from "@/components/CopyButton"
 import { FilterSelect } from "@/components/FilterSelect"
@@ -31,22 +32,27 @@ import { cn } from "@/lib/utils"
 import { TestCaseSheet } from "./TestCaseSheet"
 
 export function TestCasesPage() {
-  const { project } = useActiveProject()
+  const { project, isLoading: projectLoading } = useActiveProject()
   const { t, tp } = useI18n()
   const { lang: out } = useOutputLanguage()
   const pid = project?.id ?? ""
   const { data: testCases = [], isLoading } = useTestCases(pid)
   const { data: requirements = [] } = useRequirements(pid)
-  const { data: links = [] } = useLinks()
+  const { data: links = [] } = useLinks(pid)
   const setStatus = useSetTestCaseStatus(pid)
   const del = useDeleteTestCases(pid)
   const [params, setParams] = useSearchParams()
-  const [filter, setFilter] = useState<Required<CoverageFilter> & { requirement: string }>({
+  const [filter, setFilter] = useState<
+    Required<CoverageFilter> & { requirement: string; tag: string }
+  >({
     technique: "all",
     type: "all",
     status: "all",
     requirement: "all",
+    tag: "all",
   })
+  /** An unsaved case opened with "Add test case". */
+  const [draft, setDraft] = useState<TestCase | null>(null)
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState<string[]>([])
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -69,6 +75,7 @@ export function TestCasesPage() {
     return filterTestCases(testCases, filter).filter(
       (tc) =>
         linked(tc) &&
+        (filter.tag === "all" || tc.tags.includes(filter.tag)) &&
         (!q ||
           tc.key.toLowerCase().includes(q) ||
           tc.title.toLowerCase().includes(q) ||
@@ -76,7 +83,26 @@ export function TestCasesPage() {
     )
   }, [testCases, filter, query, links])
 
-  if (!project) return null
+  if (!project) return projectLoading ? null : <NoProjectState />
+
+  const tags = [...new Set(testCases.flatMap((tc) => tc.tags))].sort()
+  const addCase = () =>
+    setDraft({
+      id: "",
+      projectId: project.id,
+      key: "",
+      title: "",
+      preconditions: "",
+      steps: [{ action: "", data: "", expected: "" }],
+      type: "positive",
+      technique: "other",
+      priority: "medium",
+      tags: [],
+      status: "draft",
+      generated: false,
+      requirementKeys: [],
+      rationale: "",
+    })
 
   const reqKeysOf = (tc: TestCase) =>
     requirements
@@ -93,6 +119,7 @@ export function TestCasesPage() {
       {
         onSuccess: (n) =>
           toast.success(tp("tcl.statusSet", n, { status: t(`status.${status}`).toLowerCase() })),
+        onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
       },
     )
 
@@ -102,10 +129,8 @@ export function TestCasesPage() {
         title={t("tcl.title")}
         description={t("tcl.description")}
         actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/scenarios">
-              <FilePen /> {t("tcl.new")}
-            </Link>
+          <Button size="sm" onClick={addCase} data-testid="add-test-case">
+            <Plus /> {t("tcl.add")}
           </Button>
         }
       />
@@ -158,6 +183,15 @@ export function TestCasesPage() {
           options={testStatusSchema.options.map((v) => ({ value: v, label: t(`status.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, status: v as typeof f.status }))}
         />
+        {tags.length > 0 && (
+          <FilterSelect
+            id="filter-tag"
+            label={t("filter.tag")}
+            value={filter.tag}
+            options={tags.map((v) => ({ value: v, label: v }))}
+            onChange={(v) => setFilter((f) => ({ ...f, tag: v }))}
+          />
+        )}
       </div>
 
       {selected.length > 0 && (
@@ -183,6 +217,7 @@ export function TestCasesPage() {
                       setSelected([])
                       setConfirmDelete(false)
                     },
+                    onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
                   })
                 }
                 data-testid="confirm-bulk-delete"
@@ -226,11 +261,7 @@ export function TestCasesPage() {
 
       {!isLoading && testCases.length === 0 ? (
         <EmptyState icon={<ListChecks />} title={t("tcl.emptyTitle")}>
-          {t("tcl.emptyBody")}{" "}
-          <Link to="/scenarios" className="text-primary hover:underline">
-            {t("nav.scenarios")}
-          </Link>
-          .
+          {t("tcl.emptyBody")}
         </EmptyState>
       ) : visible.length === 0 ? (
         <EmptyState title={t("tcl.noMatch")} />
@@ -380,7 +411,13 @@ export function TestCasesPage() {
         </>
       )}
 
-      <TestCaseSheet testCase={open} onClose={() => openCase(null)} />
+      <TestCaseSheet
+        testCase={open ?? draft}
+        onClose={() => {
+          setDraft(null)
+          openCase(null)
+        }}
+      />
     </div>
   )
 }

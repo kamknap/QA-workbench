@@ -13,6 +13,7 @@ import {
   projectAssetSchema,
   projectSchema,
   requirementSchema,
+  testCaseSchema,
   type BugReport,
   type BugReportDraft,
   type BugStatus,
@@ -20,8 +21,10 @@ import {
   type Project,
   type ProjectAsset,
   type Requirement,
+  type RequirementTestLink,
+  type TestCase,
 } from "@/lib/schemas"
-import { nextBugKey, nextRequirementKey } from "@/lib/requirement-key"
+import { nextBugKey, nextRequirementKey, nextTestCaseKey } from "@/lib/requirement-key"
 import { currentUserId, supabase } from "@/lib/supabase"
 
 type Tables = Database["public"]["Tables"]
@@ -30,6 +33,32 @@ type AssetRow = Tables["project_assets"]["Row"]
 type RequirementRow = Tables["requirements"]["Row"]
 type BugReportRow = Tables["bug_reports"]["Row"]
 type BugStatusChangeRow = Tables["bug_status_changes"]["Row"]
+type TestCaseRow = Tables["test_cases"]["Row"]
+type TestCaseWithLinks = TestCaseRow & {
+  requirement_test_links: { requirements: { key: string } | null }[]
+}
+
+/** A new test case: everything but the id, key and project, plus the requirements it covers. */
+export type NewTestCase = Omit<TestCase, "id" | "key" | "projectId" | "requirementKeys"> & {
+  requirementIds: string[]
+}
+
+/** The fields of a test case to create, without its id, key and project. */
+export const toNewTestCase = (tc: TestCase, requirementIds: string[]): NewTestCase => ({
+  title: tc.title,
+  preconditions: tc.preconditions,
+  steps: tc.steps,
+  type: tc.type,
+  technique: tc.technique,
+  priority: tc.priority,
+  tags: tc.tags,
+  status: tc.status,
+  generated: tc.generated,
+  rationale: tc.rationale,
+  requirementIds,
+})
+
+const TEST_CASE_SELECT = "*, requirement_test_links(requirements(key))"
 
 export const SCREENSHOT_BUCKET = "screenshots"
 /** Signed URLs for screenshots live this long (seconds). */
@@ -112,6 +141,41 @@ export function bugReportFromRow(r: BugReportRow): BugReport {
     updatedAt: r.updated_at,
   })
 }
+
+export function testCaseFromRow(r: TestCaseWithLinks): TestCase {
+  return testCaseSchema.parse({
+    id: r.id,
+    projectId: r.project_id,
+    key: r.key,
+    title: r.title,
+    preconditions: r.preconditions,
+    steps: r.steps,
+    type: r.type,
+    technique: r.technique,
+    priority: r.priority,
+    tags: r.tags,
+    status: r.status,
+    generated: r.generated,
+    rationale: r.rationale,
+    requirementKeys: (r.requirement_test_links ?? [])
+      .map((l) => l.requirements?.key)
+      .filter((k): k is string => !!k)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+  })
+}
+
+const testCaseValues = (tc: Omit<NewTestCase, "requirementIds">) => ({
+  title: tc.title.trim(),
+  preconditions: tc.preconditions,
+  steps: tc.steps,
+  type: tc.type,
+  technique: tc.technique,
+  priority: tc.priority,
+  tags: [...new Set(tc.tags.map((t) => t.trim()).filter(Boolean))],
+  status: tc.status,
+  generated: tc.generated,
+  rationale: tc.rationale,
+})
 
 function statusChangeFromRow(r: BugStatusChangeRow): BugStatusChange {
   return bugStatusChangeSchema.parse({
@@ -331,15 +395,127 @@ export const api = {
 
   bugStatusHistory: async (bugId: string): Promise<BugStatusChange[]> =>
     check(
-      await supabase
-        .from("bug_status_changes")
-        .select("*")
-        .eq("bug_id", bugId)
-        .order("created_at"),
+      await supabase.from("bug_status_changes").select("*").eq("bug_id", bugId).order("created_at"),
     ).map(statusChangeFromRow),
 
   deleteBugReport: async (id: string): Promise<void> => {
     check(await supabase.from("bug_reports").delete().eq("id", id))
+  },
+
+  // ---- test cases (SPEC 5.3a) ----------------------------------------------
+  listTestCases: async (projectId: string): Promise<TestCase[]> =>
+    check(
+      await supabase
+        .from("test_cases")
+        .select(TEST_CASE_SELECT)
+        .eq("project_id", projectId)
+        .order("key"),
+    ).map((r) => testCaseFromRow(r as unknown as TestCaseWithLinks)),
+
+  /**
+   * Inserts test cases under the next free TC-nnn keys, in order, and links
+   * them to their requirements. One retry with fresh keys covers a parallel save.
+   */
+  createTestCases: async (projectId: string, cases: NewTestCase[]): Promise<TestCase[]> => {
+    if (cases.length === 0) return []
+    const insert = async () => {
+      for (let attempt = 0; ; attempt++) {
+        const keys = check(
+          await supabase.from("test_cases").select("key").eq("project_id", projectId),
+        ).map((r) => r.key)
+        const values = cases.map((tc) => {
+          const key = nextTestCaseKey(keys)
+          keys.push(key)
+          return { ...testCaseValues(tc), project_id: projectId, key }
+        })
+        const res = await supabase.from("test_cases").insert(values).select("id")
+        if (res.error?.code === "23505" && attempt === 0) continue
+        return check(res)
+      }
+    }
+    const rows = await insert()
+    const links = rows.flatMap((r, i) =>
+      cases[i]!.requirementIds.map((requirement_id) => ({
+        project_id: projectId,
+        requirement_id,
+        test_case_id: r.id,
+      })),
+    )
+    if (links.length) check(await supabase.from("requirement_test_links").insert(links))
+    const ids = rows.map((r) => r.id)
+    const saved = check(
+      await supabase.from("test_cases").select(TEST_CASE_SELECT).in("id", ids).order("key"),
+    )
+    return saved.map((r) => testCaseFromRow(r as unknown as TestCaseWithLinks))
+  },
+
+  /** Saves every field and replaces the case's requirement links. */
+  updateTestCase: async (tc: TestCase, requirementIds: string[]): Promise<void> => {
+    check(await supabase.from("test_cases").update(testCaseValues(tc)).eq("id", tc.id))
+    const current = check(
+      await supabase
+        .from("requirement_test_links")
+        .select("requirement_id")
+        .eq("test_case_id", tc.id),
+    ).map((l) => l.requirement_id)
+    const remove = current.filter((id) => !requirementIds.includes(id))
+    const add = requirementIds.filter((id) => !current.includes(id))
+    if (remove.length)
+      check(
+        await supabase
+          .from("requirement_test_links")
+          .delete()
+          .eq("test_case_id", tc.id)
+          .in("requirement_id", remove),
+      )
+    if (add.length)
+      check(
+        await supabase.from("requirement_test_links").insert(
+          add.map((requirement_id) => ({
+            project_id: tc.projectId,
+            requirement_id,
+            test_case_id: tc.id,
+          })),
+        ),
+      )
+  },
+
+  setTestCaseStatus: async (ids: string[], status: TestCase["status"]): Promise<number> =>
+    check(await supabase.from("test_cases").update({ status }).in("id", ids).select("id")).length,
+
+  deleteTestCases: async (ids: string[]): Promise<number> =>
+    check(await supabase.from("test_cases").delete().in("id", ids).select("id")).length,
+
+  listLinks: async (projectId: string): Promise<RequirementTestLink[]> =>
+    check(
+      await supabase
+        .from("requirement_test_links")
+        .select("requirement_id, test_case_id")
+        .eq("project_id", projectId),
+    ).map((l) => ({ requirementId: l.requirement_id, testCaseId: l.test_case_id })),
+
+  /** Links or unlinks one requirement and test case (Coverage). */
+  setLink: async (projectId: string, link: RequirementTestLink, linked: boolean): Promise<void> => {
+    if (linked) {
+      check(
+        await supabase.from("requirement_test_links").upsert(
+          {
+            project_id: projectId,
+            requirement_id: link.requirementId,
+            test_case_id: link.testCaseId,
+          },
+          { onConflict: "requirement_id,test_case_id", ignoreDuplicates: true },
+        ),
+      )
+    } else {
+      check(
+        await supabase
+          .from("requirement_test_links")
+          .delete()
+          .eq("requirement_id", link.requirementId)
+          .eq("test_case_id", link.testCaseId),
+      )
+    }
   },
 
   // ---- usage ----------------------------------------------------------------
