@@ -9,10 +9,11 @@ export interface BackoffOptions {
   sleep: (ms: number) => Promise<void>
 }
 
-export const RETRYABLE = new Set([429, 503])
+/** 504 is our own per-call timeout (provider.ts). */
+export const RETRYABLE = new Set([429, 503, 504])
 
 /**
- * Retries `fn` on Gemini 429 / 503 with exponential backoff (base, 2×base, ...).
+ * Retries `fn` on Gemini 429 / 503 and call timeouts with exponential backoff (base, 2×base, ...).
  * When Gemini says how long to wait, waits at least that long. Other errors pass through.
  */
 export async function withBackoff<T>(fn: () => Promise<T>, opts: BackoffOptions): Promise<T> {

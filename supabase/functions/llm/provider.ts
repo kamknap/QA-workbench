@@ -27,7 +27,7 @@ export interface LLMProvider {
   generate(req: GenerateRequest): Promise<GenerateResult>
 }
 
-/** A provider failure with the HTTP status it came with (429 and 503 are retried). */
+/** A provider failure with the HTTP status it came with (429, 503 and our 504 timeout are retried). */
 export class ProviderError extends Error {
   constructor(
     message: string,
@@ -48,12 +48,16 @@ export class GeminiProvider implements LLMProvider {
   constructor(
     apiKey: string,
     readonly model: string,
+    /** Give up on one call after this long; the handler then retries or uses the fallback. */
+    private timeoutMs = 25_000,
   ) {
     // Retries are ours (retry.ts), so the SDK makes exactly one attempt.
     this.ai = new GoogleGenAI({ apiKey, httpOptions: { retryOptions: { attempts: 1 } } })
   }
 
   async generate(req: GenerateRequest): Promise<GenerateResult> {
+    const timeout = AbortSignal.timeout(this.timeoutMs)
+    const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout
     let res
     try {
       res = await this.ai.models.generateContent({
@@ -72,10 +76,16 @@ export class GeminiProvider implements LLMProvider {
           systemInstruction: req.system,
           responseMimeType: "application/json",
           responseJsonSchema: req.schema,
-          abortSignal: req.signal,
+          abortSignal: signal,
         },
       })
     } catch (e) {
+      if (timeout.aborted && !req.signal?.aborted) {
+        throw new ProviderError(
+          `${this.model} did not answer within ${this.timeoutMs / 1000} s.`,
+          504,
+        )
+      }
       const status = typeof (e as { status?: unknown }).status === "number"
         ? (e as { status: number }).status
         : 502

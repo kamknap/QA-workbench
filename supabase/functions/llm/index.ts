@@ -27,6 +27,7 @@ function makeFallbackProvider(): LLMProvider | null {
 const deps: Deps = {
   provider: makeProvider(),
   fallbackProvider: makeFallbackProvider(),
+  breaker: { until: 0 },
   allowedEmails: (Deno.env.get("ALLOWED_EMAILS") ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())

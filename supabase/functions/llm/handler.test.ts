@@ -334,5 +334,42 @@ Deno.test("both models overloaded ends in rate_limited", async () => {
   f.deps.fallbackProvider = alwaysOverloaded("lite")
   const res = await handle(polish(), f.deps)
   assertEquals(res.status, 429)
-  assertEquals(f.sleeps, [1000, 1000, 2000])
+  assertEquals(f.sleeps, [1000, 1000]) // one retry each when a fallback exists
+})
+
+Deno.test("a call timeout (504) also switches to the fallback", async () => {
+  const f = fake({
+    provider: {
+      model: "main",
+      mock: false,
+      generate: () => Promise.reject(new ProviderError("main did not answer within 25 s.", 504)),
+    },
+  })
+  f.deps.fallbackProvider = named("lite")
+  const res = await handle(polish(), f.deps)
+  assertEquals(res.status, 200)
+  assertEquals((await res.json()).usage.model, "lite")
+})
+
+Deno.test("after a switch the next request goes straight to the fallback", async () => {
+  let mainCalls = 0
+  const main: LLMProvider = {
+    model: "main",
+    mock: false,
+    generate: () => {
+      mainCalls++
+      return Promise.reject(new ProviderError("overloaded", 503))
+    },
+  }
+  const f = fake({ provider: main })
+  f.deps.fallbackProvider = named("lite")
+  f.deps.breaker = { until: 0 }
+  await handle(polish(), f.deps)
+  assertEquals(mainCalls, 2)
+  const res = await handle(polish(), f.deps)
+  assertEquals(res.status, 200)
+  assertEquals(mainCalls, 2) // skipped while the breaker is open
+  f.deps.breaker.until = 0
+  await handle(polish(), f.deps)
+  assertEquals(mainCalls, 4) // tried again once it closes
 })

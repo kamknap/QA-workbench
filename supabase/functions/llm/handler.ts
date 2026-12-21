@@ -15,7 +15,7 @@ import {
 } from "../_shared/tasks.ts"
 import type { ProjectContext } from "./prompt.ts"
 import { type LLMProvider, type Part, ProviderError, UnparseableOutputError } from "./provider.ts"
-import { withBackoff } from "./retry.ts"
+import { RETRYABLE, withBackoff } from "./retry.ts"
 import { tasks } from "./tasks/index.ts"
 
 export interface AuthedUser {
@@ -53,6 +53,8 @@ export interface Deps {
   provider: LLMProvider | null
   /** Optional second model (GEMINI_FALLBACK_MODEL), used once the main one stays at 429/503. */
   fallbackProvider?: LLMProvider | null
+  /** Shared per isolate: while `until` is in the future, start with the fallback model. */
+  breaker?: { until: number }
   allowedEmails: string[]
   now(): number
   sleep(ms: number): Promise<void>
@@ -122,6 +124,25 @@ function toBase64(bytes: Uint8Array): string {
     bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   }
   return btoa(bin)
+}
+
+/** How long the main model is skipped after it stayed overloaded and the fallback answered. */
+export const BREAKER_MS = 5 * 60_000
+
+/** Logs each model call with its duration, so slow answers show up in the function logs. */
+async function timed<T>(provider: LLMProvider, fn: () => Promise<T>): Promise<T> {
+  const t0 = performance.now()
+  try {
+    const r = await fn()
+    console.info(`llm call model=${provider.model} ok ms=${Math.round(performance.now() - t0)}`)
+    return r
+  } catch (e) {
+    const status = e instanceof ProviderError ? e.status : "error"
+    console.info(
+      `llm call model=${provider.model} status=${status} ms=${Math.round(performance.now() - t0)}`,
+    )
+    throw e
+  }
 }
 
 /** Readable text for any thrown value; supabase-js errors are plain objects, not Errors. */
@@ -262,22 +283,24 @@ async function run(
   let outputTokens = 0
   let data: unknown
   // The model that answers; switches to the fallback when the main one is overloaded.
-  let active = provider
   const fallback = deps.fallbackProvider ?? null
+  const breaker = deps.breaker
+  let active = fallback && breaker && deps.now() < breaker.until ? fallback : provider
   for (let attempt = 0; attempt < 2 && data === undefined; attempt++) {
     let result
     try {
       result = await withBackoff(
         () =>
-          active.generate({
-            system: built.system,
-            parts,
-            schema,
-            meta: { task: name, outputLanguage },
-          }),
+          timed(active, () =>
+            active.generate({
+              system: built.system,
+              parts,
+              schema,
+              meta: { task: name, outputLanguage },
+            })),
         // With a fallback ready, give up on the main model sooner.
         {
-          retries: fallback && active !== fallback ? 1 : 2,
+          retries: fallback ? 1 : 2,
           baseMs: 1000,
           maxWaitMs: 8000,
           sleep: deps.sleep,
@@ -285,8 +308,10 @@ async function run(
       )
     } catch (e) {
       if (e instanceof UnparseableOutputError) continue
-      if (e instanceof ProviderError && (e.status === 429 || e.status === 503)) {
+      if (e instanceof ProviderError && RETRYABLE.has(e.status)) {
         if (fallback && active !== fallback) {
+          // Skip the main model for a while instead of waiting on it again.
+          if (breaker) breaker.until = deps.now() + BREAKER_MS
           active = fallback
           attempt-- // the switch is not one of the two validation attempts
           continue
@@ -295,6 +320,8 @@ async function run(
           "rate_limited",
           e.status === 429
             ? "Gemini rate limit reached. Try again in a minute."
+            : e.status === 504
+            ? "Gemini did not answer in time. Try again in a minute."
             : "Gemini is overloaded. Try again in a minute.",
           e.retryAfter,
         )
