@@ -21,16 +21,16 @@ export function ScreenshotPicker({
 }) {
   return (
     <fieldset className="grid gap-1.5" data-testid="screenshot-picker">
-      <legend className="mb-1.5 text-sm font-medium">
+      <legend className="mb-1.5 text-[13px] font-medium text-muted-foreground">
         {label}{" "}
         <span className="font-normal text-muted-foreground">
           ({selected.length}/{MAX_IMAGES})
         </span>
       </legend>
       {assets.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">{emptyText}</p>
+        <p className="text-sm text-muted-foreground">{emptyText}</p>
       ) : (
-        <ul className={cn("grid gap-2", columns === 3 ? "grid-cols-3" : "grid-cols-4")}>
+        <ul className={cn("grid gap-3", columns === 3 ? "grid-cols-3" : "grid-cols-4")}>
           {assets.map((a) => {
             const on = selected.includes(a.id)
             return (
@@ -50,8 +50,10 @@ export function ScreenshotPicker({
                     )
                   }
                   className={cn(
-                    "relative block w-full overflow-hidden rounded-md border-2 transition",
-                    on ? "border-primary" : "border-transparent opacity-70 hover:opacity-100",
+                    "relative block w-full overflow-hidden rounded-[9px] transition",
+                    on
+                      ? "ring-2 ring-primary ring-offset-2 ring-offset-card"
+                      : "ring-1 ring-border hover:ring-control",
                   )}
                 >
                   <img src={a.url} alt="" className="aspect-[16/10] w-full object-cover" />

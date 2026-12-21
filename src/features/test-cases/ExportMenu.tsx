@@ -72,11 +72,11 @@ export function ExportMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" disabled={count === 0} data-testid="export-menu">
+        <Button variant="outline" disabled={count === 0} data-testid="export-menu">
           <Download /> {t("exp.export")}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="start">
         <DropdownMenuLabel className="text-[12px] font-normal text-muted-foreground">
           {selectedCount > 0 ? tp("exp.selected", count) : tp("exp.filtered", count)}
         </DropdownMenuLabel>

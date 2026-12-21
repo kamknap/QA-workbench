@@ -48,6 +48,8 @@ export function BugReportPage() {
   const [env, setEnv] = useState<string>(NO_ENV)
   const [device, setDevice] = useState<string>(NO_ENV)
   const [selected, setSelected] = useState<string[]>([])
+  /** The report on screen was just saved and has not changed since. */
+  const [saved, setSaved] = useState(false)
   /** The saved row the editor shows (null for a new report) and where its content came from. */
   const [origin, setOrigin] = useState<{ savedId: string | null; generated: boolean }>({
     savedId: null,
@@ -74,6 +76,7 @@ export function BugReportPage() {
   const { data: assets = [] } = useAssets(project?.id ?? "")
 
   const openFromHistory = (r: BugReport, copy = false) => {
+    setSaved(false)
     setNotes(r.rawNotes)
     setSelected(r.assetIds.filter((id) => assets.some((a) => a.id === id)))
     setOrigin({ savedId: copy ? null : r.id, generated: r.generated })
@@ -104,6 +107,7 @@ export function BugReportPage() {
 
   const draft = gen.state.status === "success" ? gen.state.data : null
   const generate = () => {
+    setSaved(false)
     setOrigin({ savedId: null, generated: true })
     void gen.run(notes, lang)
   }
@@ -124,9 +128,10 @@ export function BugReportPage() {
         markdown: bugReportToJiraMarkdown(draft, lang),
       },
       {
-        onSuccess: (saved) => {
-          setOrigin((o) => ({ ...o, savedId: saved.id }))
-          toast.success(t("br.savedKey", { key: saved.key }))
+        onSuccess: (report) => {
+          setOrigin((o) => ({ ...o, savedId: report.id }))
+          setSaved(true)
+          toast.success(t("br.savedKey", { key: report.key }))
         },
         onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
       },
@@ -135,6 +140,7 @@ export function BugReportPage() {
 
   /** Manual entry works for confidential projects too (SPEC 4.4). */
   const writeManually = () => {
+    setSaved(false)
     setOrigin({ savedId: null, generated: false })
     const envDetails = project.environments.find((e) => e.name === env)
     const deviceDetails = project.devices.find((d) => d.name === device)
@@ -162,10 +168,15 @@ export function BugReportPage() {
         input={
           <>
             <Panel
-              title={t("br.yourNotes")}
-              gutter={<RunMarker running={gen.state.status === "loading"} runs={gen.runs} />}
+              gutter={
+                <RunMarker
+                  running={gen.state.status === "loading"}
+                  runs={gen.runs}
+                  onRun={notes.trim() && !project.isConfidential ? generate : undefined}
+                />
+              }
             >
-              <div className="grid gap-3">
+              <div className="grid gap-4.5">
                 <ConfidentialNotice />
                 <div className="grid gap-1.5">
                   <Label htmlFor="raw-notes">{t("br.rawNotes")}</Label>
@@ -232,14 +243,15 @@ export function BugReportPage() {
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-[12px] text-muted-foreground">
                     {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={writeManually} data-testid="write-manually">
+                    <Button variant="ghost" onClick={writeManually} data-testid="write-manually">
                       <PenLine /> {t("br.writeManually")}
                     </Button>
                     <AiActionButton
+                      variant={draft ? "tonal" : "default"}
                       onClick={generate}
                       disabled={!notes.trim() || gen.state.status === "loading"}
                       data-testid="generate"
@@ -250,7 +262,7 @@ export function BugReportPage() {
                 </div>
               </div>
             </Panel>
-            <div className="max-lg:hidden">
+            <div className="max-lg:hidden md:pl-14">
               <BugReportHistory
                 projectId={project.id}
                 onOpen={(r) => openFromHistory(r)}
@@ -278,12 +290,16 @@ export function BugReportPage() {
             {draft && (
               <BugReportEditor
                 value={draft}
-                onChange={gen.set}
+                onChange={(d) => {
+                  setSaved(false)
+                  gen.set(d)
+                }}
+                saved={saved}
                 saving={save.isPending}
                 onSave={onSave}
               />
             )}
-            <div className="lg:hidden">
+            <div className="pt-3 lg:hidden">
               <BugReportHistory
                 projectId={project.id}
                 onOpen={(r) => openFromHistory(r)}

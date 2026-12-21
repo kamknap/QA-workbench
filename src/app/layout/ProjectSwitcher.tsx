@@ -52,8 +52,8 @@ export function ProjectSwitcher({ onNavigate }: { onNavigate?: () => void }) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
-            variant="outline"
-            className="w-full justify-between bg-background px-2.5"
+            variant="ghost"
+            className="w-full justify-between rounded-[9px] px-2.5"
             data-testid="project-switcher"
             aria-label={t("project.switch")}
           >

@@ -22,7 +22,7 @@ export function LanguageToggle() {
               value="en"
               lang="en"
               aria-label="English"
-              className="px-2 font-mono text-[11px]"
+              className="px-2 font-mono text-[12px]"
             >
               EN
             </ToggleGroupItem>
@@ -30,7 +30,7 @@ export function LanguageToggle() {
               value="pl"
               lang="pl"
               aria-label="Polski"
-              className="px-2 font-mono text-[11px]"
+              className="px-2 font-mono text-[12px]"
             >
               PL
             </ToggleGroupItem>

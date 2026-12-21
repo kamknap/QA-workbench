@@ -230,7 +230,7 @@ export function SuggestRequirementsDialog({
             {started ? t("sug.reviewBody") : t("sug.setupBody")}
           </DialogDescription>
           {started && (
-            <p className="text-[12px] font-medium text-primary" data-testid="suggest-added">
+            <p className="text-[13px] font-medium text-primary" data-testid="suggest-added">
               {tp("sug.addedCount", added.length)}
             </p>
           )}
@@ -259,7 +259,7 @@ export function SuggestRequirementsDialog({
               label={t("sug.screenshots")}
               emptyText={t("br.noScreenshots")}
             />
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[12px] text-muted-foreground">
               {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
             </p>
           </div>
@@ -303,7 +303,7 @@ export function SuggestRequirementsDialog({
           </div>
         ) : batchLoading ? (
           <div className="grid gap-3" aria-busy="true" data-testid="suggest-loading">
-            <p className="flex items-center gap-2 text-[13px]" role="status">
+            <p className="flex items-center gap-2 text-sm" role="status">
               <Loader2 className="size-4 animate-spin text-primary" aria-hidden />
               {t("sug.loading")}
             </p>
@@ -311,10 +311,7 @@ export function SuggestRequirementsDialog({
             <Skeleton className="h-32 w-full" />
           </div>
         ) : exhausted ? (
-          <p
-            className="rounded-lg border bg-muted/40 p-4 text-[13px]"
-            data-testid="suggest-exhausted"
-          >
+          <p className="rounded-xl bg-card p-4 text-sm" data-testid="suggest-exhausted">
             {t("sug.exhausted")}
           </p>
         ) : null}

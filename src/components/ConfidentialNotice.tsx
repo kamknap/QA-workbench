@@ -10,7 +10,7 @@ export function ConfidentialNotice() {
     <div
       role="note"
       data-testid="confidential-notice"
-      className="flex items-start gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-[13px]"
+      className="flex items-start gap-2 rounded-xl bg-note px-3.5 py-3 text-sm"
     >
       <Lock className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
       <p>{t("confidential.reason")}</p>

@@ -106,8 +106,10 @@ function BugDetails({ bug, onClose }: { bug: BugReport; onClose: () => void }) {
   return (
     <>
       <SheetHeader className="border-b pr-12">
-        <SheetTitle className="flex items-baseline gap-2 font-normal">
-          <span className="font-mono text-[13px] text-muted-foreground">{bug.key}</span>
+        <SheetTitle className="flex items-baseline gap-2 font-semibold">
+          <span className="shrink-0 font-mono text-sm whitespace-nowrap text-muted-foreground">
+            {bug.key}
+          </span>
           <span className="truncate">{bug.title}</span>
         </SheetTitle>
         <SheetDescription>
@@ -115,7 +117,7 @@ function BugDetails({ bug, onClose }: { bug: BugReport; onClose: () => void }) {
         </SheetDescription>
       </SheetHeader>
 
-      <div className="grid flex-1 content-start gap-4 overflow-y-auto p-4">
+      <div className="grid flex-1 content-start gap-6 overflow-y-auto px-6 py-5">
         <div className="grid gap-1.5 sm:max-w-60">
           <Label htmlFor="bug-status">{t("filter.status")}</Label>
           <Select value={bug.status} onValueChange={(v) => changeStatus(v as BugStatus)}>
@@ -145,7 +147,7 @@ function BugDetails({ bug, onClose }: { bug: BugReport; onClose: () => void }) {
           </h3>
           <ol className="grid gap-1.5" data-testid="bug-history">
             {history.map((h) => (
-              <li key={h.id} className="flex flex-wrap items-center gap-1.5 text-[13px]">
+              <li key={h.id} className="flex flex-wrap items-center gap-1.5 text-sm">
                 <time dateTime={h.createdAt} className="w-28 shrink-0 text-muted-foreground">
                   {timeFmt.format(new Date(h.createdAt))}
                 </time>
@@ -167,7 +169,7 @@ function BugDetails({ bug, onClose }: { bug: BugReport; onClose: () => void }) {
       <SheetFooter className="flex-row flex-wrap items-center gap-2 border-t">
         {confirmDelete ? (
           <>
-            <span role="alert" className="mr-auto text-[13px]">
+            <span role="alert" className="mr-auto text-sm">
               {t("bugs.confirmDelete", { key: bug.key })}
             </span>
             <Button

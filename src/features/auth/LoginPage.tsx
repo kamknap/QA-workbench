@@ -44,19 +44,19 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
           <img src="/favicon.svg" alt="" className="size-7" />
-          <span className="text-xl font-normal">QA Workbench</span>
+          <span className="text-xl font-semibold tracking-tight">QA Workbench</span>
         </div>
         <form
           onSubmit={submit}
           noValidate
-          className="grid gap-4 rounded-lg border bg-card p-5 shadow-sm"
+          className="grid gap-4 rounded-[20px] bg-raised p-7 shadow-lift"
           aria-labelledby="login-title"
         >
           <div>
-            <h1 id="login-title" className="text-base font-semibold">
+            <h1 id="login-title" className="text-2xl font-semibold tracking-tight">
               {t("login.title")}
             </h1>
-            <p className="text-[13px] text-muted-foreground">{t("login.subtitle")}</p>
+            <p className="text-sm text-muted-foreground">{t("login.subtitle")}</p>
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="email">{t("login.email")}</Label>
@@ -81,7 +81,7 @@ export function LoginPage() {
             />
           </div>
           {error && (
-            <p id="login-error" role="alert" className="text-[13px] text-destructive">
+            <p id="login-error" role="alert" className="text-sm text-destructive">
               {error === "invalid" ? t("login.invalidEmail") : t("login.failed")}
             </p>
           )}

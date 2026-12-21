@@ -150,8 +150,13 @@ export function ScenariosPage() {
       <ModuleLayout
         input={
           <Panel
-            title={t("sc.input")}
-            gutter={<RunMarker running={gen.state.status === "loading"} runs={gen.runs} />}
+            gutter={
+              <RunMarker
+                running={gen.state.status === "loading"}
+                runs={gen.runs}
+                onRun={canGenerate && !project.isConfidential ? () => gen.run() : undefined}
+              />
+            }
           >
             <div className="grid gap-4">
               <ConfidentialNotice />
@@ -162,7 +167,7 @@ export function ScenariosPage() {
                 </TabsList>
                 <TabsContent value="saved" className="mt-2 grid gap-1.5">
                   {requirements.length === 0 ? (
-                    <p className="text-[13px] text-muted-foreground">
+                    <p className="text-sm text-muted-foreground">
                       {t("sc.noRequirements")}{" "}
                       <Link
                         to="/requirements"
@@ -174,7 +179,7 @@ export function ScenariosPage() {
                   ) : (
                     <>
                       <ul
-                        className="grid max-h-64 gap-1 overflow-y-auto rounded-md border p-1"
+                        className="grid max-h-64 gap-1 overflow-y-auto rounded-xl bg-field p-1.5 ring-1 ring-input"
                         aria-label={t("sc.savedReqs")}
                         data-testid="requirement-picker"
                       >
@@ -182,7 +187,7 @@ export function ScenariosPage() {
                           const on = pickedIds.includes(r.id)
                           return (
                             <li key={r.id}>
-                              <label className="flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-muted has-disabled:cursor-not-allowed has-disabled:opacity-50">
+                              <label className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-muted has-disabled:cursor-not-allowed has-disabled:opacity-50">
                                 <Checkbox
                                   checked={on}
                                   disabled={!on && full}
@@ -190,8 +195,8 @@ export function ScenariosPage() {
                                   className="mt-0.5"
                                   data-testid={`pick-${r.key}`}
                                 />
-                                <span className="text-[13px]">
-                                  <span className="mr-1.5 font-mono text-[11px] text-muted-foreground">
+                                <span className="text-sm">
+                                  <span className="mr-1.5 font-mono text-[12px] text-muted-foreground">
                                     {r.key}
                                   </span>
                                   {r.title}
@@ -202,7 +207,7 @@ export function ScenariosPage() {
                         })}
                       </ul>
                       <p
-                        className="text-[11px] text-muted-foreground"
+                        className="text-[12px] text-muted-foreground"
                         data-testid="requirement-count"
                       >
                         {t("sc.reqLimit", {
@@ -230,15 +235,14 @@ export function ScenariosPage() {
               </Tabs>
 
               <fieldset>
-                <legend className="mb-2 text-sm font-medium">{t("sc.techniques")}</legend>
+                <legend className="mb-1.5 text-[13px] font-medium text-muted-foreground">
+                  {t("sc.techniques")}
+                </legend>
                 <div className="grid gap-1.5 sm:grid-cols-2" data-testid="techniques">
                   {techniqueSchema.options
                     .filter((tech): tech is RequestedTechnique => tech !== "other")
                     .map((tech) => (
-                      <label
-                        key={tech}
-                        className="flex cursor-pointer items-center gap-2 text-[13px]"
-                      >
+                      <label key={tech} className="flex cursor-pointer items-center gap-2 text-sm">
                         <Checkbox
                           checked={techniques.includes(tech)}
                           onCheckedChange={(v) =>
@@ -254,7 +258,7 @@ export function ScenariosPage() {
               </fieldset>
 
               <div className="grid gap-1.5">
-                <span id="depth-label" className="text-sm font-medium">
+                <span id="depth-label" className="text-[13px] font-medium text-muted-foreground">
                   {t("sc.depth")}
                 </span>
                 <ToggleGroup
@@ -272,11 +276,11 @@ export function ScenariosPage() {
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <p className="text-[11px] text-muted-foreground">{t(`sc.depthHint.${depth}`)}</p>
+                <p className="text-[12px] text-muted-foreground">{t(`sc.depthHint.${depth}`)}</p>
               </div>
 
               <fieldset>
-                <legend className="mb-2 text-sm font-medium">
+                <legend className="mb-1.5 text-[13px] font-medium text-muted-foreground">
                   {t("sc.fieldRules")}{" "}
                   <span className="font-normal text-muted-foreground">{t("sc.optional")}</span>
                 </legend>
@@ -292,7 +296,7 @@ export function ScenariosPage() {
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-[12px] text-muted-foreground">
                   {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -300,6 +304,7 @@ export function ScenariosPage() {
                     <PenLine /> {t("sc.addManually")}
                   </Button>
                   <AiActionButton
+                    variant={review.length > 0 ? "tonal" : "default"}
                     onClick={() => gen.run()}
                     disabled={!canGenerate || gen.state.status === "loading"}
                     data-testid="generate"
@@ -338,8 +343,8 @@ export function ScenariosPage() {
             )}
             {review.length > 0 && (
               <div className="grid gap-3" data-testid="scenario-review">
-                <div className="sticky top-12 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background/95 px-3 py-2 backdrop-blur">
-                  <p className="text-[13px]" aria-live="polite" data-testid="review-summary">
+                <div className="sticky top-14 z-10 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-raised/90 py-2 pr-2 pl-4 shadow-lift backdrop-blur md:top-3">
+                  <p className="text-sm" aria-live="polite" data-testid="review-summary">
                     <span className="font-medium">{tp("sc.cases", review.length)}</span>
                     <span className="text-muted-foreground">
                       {", "}
@@ -372,7 +377,7 @@ export function ScenariosPage() {
                     </Button>
                   </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground">{t("sc.reviewNote")}</p>
+                <p className="text-[12px] text-muted-foreground">{t("sc.reviewNote")}</p>
                 <ul className="grid gap-2">
                   {review.map((tc) => (
                     <ScenarioCard

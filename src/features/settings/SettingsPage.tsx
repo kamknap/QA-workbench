@@ -25,7 +25,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
   const pct = Math.min(100, Math.round((used / limit) * 100))
   return (
     <div className="grid gap-1.5">
-      <div className="flex items-baseline justify-between text-[13px]">
+      <div className="flex items-baseline justify-between text-sm">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-mono">
           {used}
@@ -33,7 +33,7 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
         </span>
       </div>
       <div
-        className="h-1.5 overflow-hidden rounded-full bg-muted"
+        className="h-1.5 overflow-hidden rounded-full bg-secondary"
         role="meter"
         aria-label={label}
         aria-valuemin={0}
@@ -90,14 +90,14 @@ export function SettingsPage() {
   const tokens = calls.reduce((s, c) => s + c.inputTokens + c.outputTokens, 0)
 
   return (
-    <div className="grid max-w-4xl gap-4">
+    <div className="grid max-w-5xl gap-5">
       <PageHeader title={t("settings.title")} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={t("settings.ai")}>
           <div className="grid gap-3">
-            <div className="flex items-center justify-between gap-3 rounded-md border border-dashed px-3 py-2">
-              <span className="flex items-center gap-2 text-[13px]">
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary px-3.5 py-2.5">
+              <span className="flex items-center gap-2 text-sm">
                 <FlaskConical
                   className={cn("size-4", mock ? "text-warn" : "text-muted-foreground")}
                   aria-hidden
@@ -106,7 +106,7 @@ export function SettingsPage() {
               </span>
               <span
                 className={cn(
-                  "rounded-md px-1.5 py-px font-mono text-[11px] font-medium",
+                  "rounded-full px-2.5 py-0.5 text-[13px] font-medium",
                   mock ? "bg-warn/15 text-warn" : "bg-muted text-muted-foreground",
                 )}
                 data-testid="mock-mode"
@@ -114,7 +114,7 @@ export function SettingsPage() {
                 {mock === null ? "?" : mock ? t("settings.on") : t("settings.mockOff")}
               </span>
             </div>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {mock === null
                 ? t("settings.mockUnknown")
                 : mock
@@ -132,7 +132,7 @@ export function SettingsPage() {
                 {conn.status === "testing" ? <Loader2 className="animate-spin" /> : <PlugZap />}
                 {t("settings.test")}
               </Button>
-              <span role="status" className="text-[13px]" data-testid="connection-status">
+              <span role="status" className="text-sm" data-testid="connection-status">
                 {conn.status === "ok" && (
                   <span className="flex items-center gap-1.5 text-ok">
                     <CheckCircle2 className="size-4" aria-hidden />{" "}
@@ -163,25 +163,25 @@ export function SettingsPage() {
                 used={calls.filter((c) => Date.parse(c.createdAt) > now - MINUTE_MS).length}
                 limit={usage.limits.perMinute}
               />
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 {t("settings.tokensNote", { tokens: tokens.toLocaleString(locale) })}{" "}
                 {t("settings.limitsNote", { ...LLM_LIMITS })}
               </p>
             </div>
           ) : usageError ? (
-            <p role="alert" className="text-[13px] text-destructive" data-testid="usage-error">
+            <p role="alert" className="text-sm text-destructive" data-testid="usage-error">
               {t("common.errorWith", { error: usageError.message })}
             </p>
           ) : (
-            <p className="text-[13px] text-muted-foreground">{t("common.loading")}</p>
+            <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
           )}
         </Panel>
       </div>
 
       <Panel title={t("settings.recent")}>
-        <div className="-m-3 overflow-x-auto">
-          <table className="w-full text-[13px]">
-            <thead className="text-left text-[12px] text-muted-foreground">
+        <div className="-mx-3 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-[13px] text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="px-3 py-2 font-medium">
                   {t("settings.col.time")}
@@ -203,21 +203,21 @@ export function SettingsPage() {
             <tbody>
               {calls.map((c, i) => (
                 <tr key={i} className="border-b last:border-0">
-                  <td className="px-3 py-1.5 font-mono text-[12px] text-muted-foreground">
+                  <td className="px-3 py-1.5 font-mono text-[13px] text-muted-foreground">
                     {time.format(new Date(c.createdAt))}
                   </td>
-                  <td className="px-3 py-1.5 font-mono text-[12px]">{c.task}</td>
+                  <td className="px-3 py-1.5 font-mono text-[13px]">{c.task}</td>
                   <td className="px-3 py-1.5">
                     <span
-                      className={cn("text-[12px]", c.status === "ok" ? "text-ok" : "text-warn")}
+                      className={cn("text-[13px]", c.status === "ok" ? "text-ok" : "text-warn")}
                     >
                       {t(`settings.callStatus.${c.status}`)}
                     </span>
                   </td>
-                  <td className="px-3 py-1.5 text-right font-mono text-[12px]">
+                  <td className="px-3 py-1.5 text-right font-mono text-[13px]">
                     {(c.inputTokens + c.outputTokens).toLocaleString(locale)}
                   </td>
-                  <td className="px-3 py-1.5 text-right font-mono text-[12px]">
+                  <td className="px-3 py-1.5 text-right font-mono text-[13px]">
                     {(c.durationMs / 1000).toLocaleString(locale, {
                       minimumFractionDigits: 1,
                       maximumFractionDigits: 1,
@@ -234,7 +234,7 @@ export function SettingsPage() {
       <Panel title={t("settings.prefs")}>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-1.5">
-            <span id="theme-label" className="text-sm font-medium">
+            <span id="theme-label" className="text-[13px] font-medium text-muted-foreground">
               {t("settings.theme")}
             </span>
             <ToggleGroup
@@ -257,13 +257,15 @@ export function SettingsPage() {
             </ToggleGroup>
           </div>
           <div className="grid gap-1.5">
-            <span className="text-sm font-medium">{t("settings.uiLanguage")}</span>
+            <span className="text-[13px] font-medium text-muted-foreground">
+              {t("settings.uiLanguage")}
+            </span>
             <div>
               <LanguageToggle />
             </div>
           </div>
           <div className="grid gap-1.5 sm:col-span-2">
-            <span id="lang-label" className="text-sm font-medium">
+            <span id="lang-label" className="text-[13px] font-medium text-muted-foreground">
               {t("settings.outputLanguage")}
             </span>
             <ToggleGroup
@@ -286,7 +288,7 @@ export function SettingsPage() {
                 Polski
               </ToggleGroupItem>
             </ToggleGroup>
-            <p id="lang-hint" className="text-[12px] text-muted-foreground">
+            <p id="lang-hint" className="text-[13px] text-muted-foreground">
               {t("settings.outputHint")}
             </p>
           </div>
@@ -295,7 +297,7 @@ export function SettingsPage() {
 
       <Panel title={t("settings.account")}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[13px]">
+          <span className="text-sm">
             {t("settings.signedInAs")} <span className="font-medium">{session?.email}</span>
           </span>
           <Button

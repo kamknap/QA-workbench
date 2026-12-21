@@ -142,7 +142,7 @@ export function TestCasesPage() {
               requirements={requirements}
               projectName={project.name}
             />
-            <Button size="sm" onClick={addCase} data-testid="add-test-case">
+            <Button onClick={addCase} data-testid="add-test-case">
               <Plus /> {t("tcl.add")}
             </Button>
           </div>
@@ -151,7 +151,7 @@ export function TestCasesPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid w-full gap-1 sm:w-56">
-          <label htmlFor="tc-search" className="text-[12px] font-medium text-muted-foreground">
+          <label htmlFor="tc-search" className="text-[13px] font-medium text-muted-foreground">
             {t("tcl.search")}
           </label>
           <div className="relative">
@@ -164,7 +164,7 @@ export function TestCasesPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("tcl.searchPlaceholder")}
-              className="h-7 pl-8"
+              className="pl-8"
               data-testid="tc-search"
             />
           </div>
@@ -210,15 +210,15 @@ export function TestCasesPage() {
 
       {selected.length > 0 && (
         <div
-          className="sticky top-12 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-background/95 px-3 py-2 backdrop-blur"
+          className="sticky top-14 z-10 flex flex-wrap items-center gap-2 rounded-full bg-raised/90 py-2 pr-2 pl-5 shadow-lift backdrop-blur max-md:rounded-2xl md:top-3"
           data-testid="bulk-bar"
         >
-          <span className="mr-auto text-[13px]">
+          <span className="mr-auto text-sm">
             <span className="font-medium">{tp("tcl.selected", selected.length)}</span>
           </span>
           {confirmDelete ? (
             <>
-              <span className="text-[13px]" role="alert">
+              <span className="text-sm" role="alert">
                 {tp("tcl.confirmDelete", selected.length)}
               </span>
               <Button
@@ -282,13 +282,10 @@ export function TestCasesPage() {
       ) : (
         <>
           {/* Desktop: table */}
-          <div
-            className="hidden overflow-x-auto rounded-lg border bg-card md:block"
-            data-testid="tc-table"
-          >
-            <table className="w-full text-[13px]">
+          <div className="hidden overflow-x-auto md:block" data-testid="tc-table">
+            <table className="w-full text-sm">
               <caption className="sr-only">{t("tcl.title")}</caption>
-              <thead className="text-left text-[12px] text-muted-foreground">
+              <thead className="text-left text-[13px] text-muted-foreground">
                 <tr className="border-b">
                   <th scope="col" className="w-9 px-3 py-2">
                     <Checkbox
@@ -334,49 +331,49 @@ export function TestCasesPage() {
                   <tr
                     key={tc.id}
                     className={cn(
-                      "border-b last:border-0 hover:bg-muted/50",
-                      selected.includes(tc.id) && "bg-accent/40",
+                      "border-b last:border-0 hover:bg-card",
+                      selected.includes(tc.id) && "bg-tint/60 hover:bg-tint",
                     )}
                     data-testid={`tc-row-${tc.key}`}
                   >
-                    <td className="px-3 py-1.5">
+                    <td className="px-3 py-2.5">
                       <Checkbox
                         aria-label={t("tcl.select", { key: tc.key })}
                         checked={selected.includes(tc.id)}
                         onCheckedChange={() => toggle(tc.id)}
                       />
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-2 py-2.5">
                       <KeyChip>{tc.key}</KeyChip>
                     </td>
-                    <td className="max-w-80 px-2 py-1.5">
+                    <td className="max-w-80 px-2 py-2.5">
                       <button
                         type="button"
                         onClick={() => openCase(tc.id)}
-                        className="truncate text-left font-medium hover:underline"
+                        className="truncate text-left font-medium hover:text-primary"
                       >
                         {tc.title}
                       </button>
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-2 py-2.5">
                       <TypeBadge value={tc.type} />
                     </td>
                     <td
-                      className="px-2 py-1.5 font-mono text-[12px]"
+                      className="px-2 py-1.5 font-mono text-[13px]"
                       title={t(`technique.${tc.technique}`)}
                     >
                       {TECHNIQUE_SHORT[tc.technique]}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-2 py-2.5">
                       <PriorityBadge value={tc.priority} />
                     </td>
-                    <td className="px-2 py-1.5 font-mono text-[12px] text-muted-foreground">
+                    <td className="px-2 py-1.5 font-mono text-[13px] text-muted-foreground">
                       {reqKeysOf(tc).join(", ") || "—"}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-2 py-2.5">
                       <StatusBadge value={tc.status} />
                     </td>
-                    <td className="px-3 py-1.5 text-right font-mono text-[12px]">
+                    <td className="px-3 py-1.5 text-right font-mono text-[13px]">
                       {tc.steps.length}
                     </td>
                   </tr>
@@ -386,13 +383,13 @@ export function TestCasesPage() {
           </div>
 
           {/* Phone: cards */}
-          <ul className="grid gap-2 md:hidden" data-testid="tc-cards">
+          <ul className="divide-y md:hidden" data-testid="tc-cards">
             {visible.map((tc) => (
               <li
                 key={tc.id}
                 className={cn(
-                  "flex items-start gap-2.5 rounded-lg border bg-card p-3",
-                  selected.includes(tc.id) && "border-primary/50",
+                  "-mx-2 flex items-start gap-2.5 px-2 py-3.5",
+                  selected.includes(tc.id) && "bg-tint",
                 )}
               >
                 <Checkbox
@@ -410,10 +407,10 @@ export function TestCasesPage() {
                     <KeyChip>{tc.key}</KeyChip>
                     <span className="font-medium">{tc.title}</span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
                     <TypeBadge value={tc.type} />
                     <StatusBadge value={tc.status} />
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-[12px] text-muted-foreground">
                       {TECHNIQUE_SHORT[tc.technique]} ·{" "}
                       {reqKeysOf(tc).join(", ") || t("tcl.noRequirement")}
                     </span>

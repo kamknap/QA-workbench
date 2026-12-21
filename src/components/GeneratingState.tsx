@@ -8,12 +8,12 @@ export function GeneratingState({ label, onCancel }: { label: string; onCancel: 
   const { t } = useI18n()
   return (
     <div
-      className="grid gap-3 rounded-lg border bg-card p-4"
+      className="grid gap-3 rounded-[18px] bg-raised p-6 shadow-lift"
       aria-busy="true"
       data-testid="generating"
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-[13px]" role="status">
+        <p className="flex items-center gap-2 text-sm" role="status">
           <Loader2 className="size-4 animate-spin text-primary" aria-hidden />
           {label}
         </p>
@@ -58,12 +58,12 @@ export function GenerateError({
     <div
       role="alert"
       data-testid="generate-error"
-      className="grid gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
+      className="grid gap-2 rounded-[18px] bg-destructive/8 p-5"
     >
       <p className="font-medium text-destructive">
         {known ? t(`errors.${known}.title`) : t("gen.failed")}
       </p>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {known ? t(`errors.${known}`, { ...LLM_LIMITS }) : message}
       </p>
       <div>

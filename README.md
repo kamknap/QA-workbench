@@ -8,11 +8,11 @@ Specification and stage status: [`docs/SPEC.md`](docs/SPEC.md).
 
 **Status:** Stage 1. Supabase backend, the `llm` Edge Function (Gemini) and the Bug Report Polisher work end to end. Scenarios, test cases and coverage come in Stage 2.
 
-![Bug Report Polisher](docs/screenshots/stage-1/bug-report-desktop.png)
+![Bug Report Polisher](docs/screenshots/refresh/bug-report-desktop.png)
 
 <p>
-  <img src="docs/screenshots/stage-1/project-mobile.png" alt="Project context on a phone" width="220">
-  <img src="docs/screenshots/stage-1/settings-mobile.png" alt="Settings on a phone" width="220">
+  <img src="docs/screenshots/refresh/project-mobile.png" alt="Project context on a phone" width="220">
+  <img src="docs/screenshots/refresh/settings-mobile.png" alt="Settings on a phone" width="220">
 </p>
 
 ## Architecture
