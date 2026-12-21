@@ -1,5 +1,5 @@
 import type { Lang } from "@/i18n/core"
-import type { Priority, Severity, Technique, TestType } from "@/lib/schemas"
+import type { Priority, Severity, Technique, TestStatus, TestType } from "@/lib/schemas"
 
 /**
  * Headings used in exported text. Exports follow the AI output language,
@@ -20,6 +20,24 @@ const en = {
   preconditions: "Preconditions",
   action: "Action",
   data: "Data",
+  key: "Key",
+  title: "Title",
+  status: "Status",
+  tags: "Tags",
+  step: "Step",
+  testCases: "Test cases",
+  unlinked: "Test cases without a requirement",
+  statuses: { draft: "Draft", approved: "Approved" },
+  gherkin: {
+    feature: "Feature",
+    scenario: "Scenario",
+    outline: "Scenario Outline",
+    examples: "Examples",
+    given: "Given",
+    when: "When",
+    then: "Then",
+    and: "And",
+  },
   severities: { critical: "Critical", major: "Major", minor: "Minor", trivial: "Trivial" },
   priorities: {
     highest: "Highest",
@@ -54,6 +72,25 @@ const pl: ExportLabels = {
   preconditions: "Warunki wstępne",
   action: "Akcja",
   data: "Dane",
+  key: "Klucz",
+  title: "Tytuł",
+  status: "Status",
+  tags: "Tagi",
+  step: "Krok",
+  testCases: "Przypadki testowe",
+  unlinked: "Przypadki testowe bez wymagania",
+  statuses: { draft: "Szkic", approved: "Zatwierdzony" },
+  // Keywords from the official Gherkin dictionary (cucumber/gherkin, gherkin-languages.json, "pl").
+  gherkin: {
+    feature: "Funkcja",
+    scenario: "Scenariusz",
+    outline: "Szablon scenariusza",
+    examples: "Przykłady",
+    given: "Zakładając",
+    when: "Kiedy",
+    then: "Wtedy",
+    and: "Oraz",
+  },
   severities: { critical: "Krytyczny", major: "Poważny", minor: "Drobny", trivial: "Kosmetyczny" },
   priorities: {
     highest: "Najwyższy",
@@ -88,6 +125,18 @@ interface ExportLabels {
   preconditions: string
   action: string
   data: string
+  key: string
+  title: string
+  status: string
+  tags: string
+  step: string
+  testCases: string
+  unlinked: string
+  statuses: Record<TestStatus, string>
+  gherkin: Record<
+    "feature" | "scenario" | "outline" | "examples" | "given" | "when" | "then" | "and",
+    string
+  >
   severities: Record<Severity, string>
   priorities: Record<Priority, string>
   types: Record<TestType, string>
