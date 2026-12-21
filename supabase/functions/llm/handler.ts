@@ -51,6 +51,8 @@ export interface Deps {
   authenticate(req: Request): Promise<{ user: AuthedUser; db: UserDb } | null>
   /** Null when GEMINI_API_KEY / GEMINI_MODEL are missing and mock mode is off. */
   provider: LLMProvider | null
+  /** Optional second model (GEMINI_FALLBACK_MODEL), used once the main one stays at 429/503. */
+  fallbackProvider?: LLMProvider | null
   allowedEmails: string[]
   now(): number
   sleep(ms: number): Promise<void>
@@ -259,22 +261,36 @@ async function run(
   let inputTokens = 0
   let outputTokens = 0
   let data: unknown
+  // The model that answers; switches to the fallback when the main one is overloaded.
+  let active = provider
+  const fallback = deps.fallbackProvider ?? null
   for (let attempt = 0; attempt < 2 && data === undefined; attempt++) {
     let result
     try {
       result = await withBackoff(
         () =>
-          provider.generate({
+          active.generate({
             system: built.system,
             parts,
             schema,
             meta: { task: name, outputLanguage },
           }),
-        { retries: 2, baseMs: 1000, maxWaitMs: 8000, sleep: deps.sleep },
+        // With a fallback ready, give up on the main model sooner.
+        {
+          retries: fallback && active !== fallback ? 1 : 2,
+          baseMs: 1000,
+          maxWaitMs: 8000,
+          sleep: deps.sleep,
+        },
       )
     } catch (e) {
       if (e instanceof UnparseableOutputError) continue
       if (e instanceof ProviderError && (e.status === 429 || e.status === 503)) {
+        if (fallback && active !== fallback) {
+          active = fallback
+          attempt-- // the switch is not one of the two validation attempts
+          continue
+        }
         throw new LlmFailure(
           "rate_limited",
           e.status === 429
@@ -309,6 +325,6 @@ async function run(
   })
   return json({
     data,
-    usage: { inputTokens, outputTokens, durationMs, model: provider.model, mock: provider.mock },
+    usage: { inputTokens, outputTokens, durationMs, model: active.model, mock: active.mock },
   })
 }

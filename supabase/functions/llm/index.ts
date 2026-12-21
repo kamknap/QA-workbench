@@ -1,6 +1,7 @@
 /**
  * Edge Function `llm`: the only place that talks to Gemini (CLAUDE.md).
- * Secrets: GEMINI_API_KEY, GEMINI_MODEL, ALLOWED_EMAILS, optional LLM_MOCK=true.
+ * Secrets: GEMINI_API_KEY, GEMINI_MODEL, ALLOWED_EMAILS; optional GEMINI_FALLBACK_MODEL
+ * (used when GEMINI_MODEL stays overloaded or rate limited) and LLM_MOCK=true.
  */
 import { createSupabaseContext } from "@supabase/server"
 import { GeminiProvider, type LLMProvider } from "./provider.ts"
@@ -16,8 +17,16 @@ function makeProvider(): LLMProvider | null {
   return key && model ? new GeminiProvider(key, model) : null
 }
 
+function makeFallbackProvider(): LLMProvider | null {
+  if (Deno.env.get("LLM_MOCK") === "true") return null
+  const key = Deno.env.get("GEMINI_API_KEY")
+  const model = Deno.env.get("GEMINI_FALLBACK_MODEL")
+  return key && model ? new GeminiProvider(key, model) : null
+}
+
 const deps: Deps = {
   provider: makeProvider(),
+  fallbackProvider: makeFallbackProvider(),
   allowedEmails: (Deno.env.get("ALLOWED_EMAILS") ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())

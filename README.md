@@ -70,7 +70,7 @@ npx supabase functions serve --env-file supabase/functions/e2e.env
 npm run dev           # http://localhost:5173, sign in as e2e@qa-workbench.test / e2e-password-1
 ```
 
-To use real Gemini locally, put `GEMINI_API_KEY`, `GEMINI_MODEL` and `ALLOWED_EMAILS` in `supabase/functions/.env` (git-ignored) and serve with that file instead.
+To use real Gemini locally, put `GEMINI_API_KEY`, `GEMINI_MODEL`, optionally `GEMINI_FALLBACK_MODEL`, and `ALLOWED_EMAILS` in `supabase/functions/.env` (git-ignored) and serve with that file instead.
 
 After changing a migration: `npm run db:reset && npm run db:types`.
 
