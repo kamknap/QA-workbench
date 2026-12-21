@@ -8,16 +8,20 @@ import { DAY_MS, LLM_LIMITS } from "@shared/limits.ts"
 import type { Database } from "@/lib/database.types"
 import {
   bugReportSchema,
+  bugStatusChangeSchema,
   llmUsageSchema,
   projectAssetSchema,
   projectSchema,
   requirementSchema,
   type BugReport,
   type BugReportDraft,
+  type BugStatus,
+  type BugStatusChange,
   type Project,
   type ProjectAsset,
   type Requirement,
 } from "@/lib/schemas"
+import { nextBugKey, nextRequirementKey } from "@/lib/requirement-key"
 import { currentUserId, supabase } from "@/lib/supabase"
 
 type Tables = Database["public"]["Tables"]
@@ -25,6 +29,7 @@ type ProjectRow = Tables["projects"]["Row"]
 type AssetRow = Tables["project_assets"]["Row"]
 type RequirementRow = Tables["requirements"]["Row"]
 type BugReportRow = Tables["bug_reports"]["Row"]
+type BugStatusChangeRow = Tables["bug_status_changes"]["Row"]
 
 export const SCREENSHOT_BUCKET = "screenshots"
 /** Signed URLs for screenshots live this long (seconds). */
@@ -100,6 +105,20 @@ export function bugReportFromRow(r: BugReportRow): BugReport {
     notesForReporter: r.notes_for_reporter,
     assetIds: r.asset_ids,
     generated: r.generated,
+    key: r.key,
+    status: r.status,
+    statusChangedAt: r.status_changed_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  })
+}
+
+function statusChangeFromRow(r: BugStatusChangeRow): BugStatusChange {
+  return bugStatusChangeSchema.parse({
+    id: r.id,
+    bugId: r.bug_id,
+    fromStatus: r.from_status,
+    toStatus: r.to_status,
     createdAt: r.created_at,
   })
 }
@@ -236,19 +255,35 @@ export const api = {
     return requirementFromRow(check(res))
   },
 
+  /** Adds a requirement under the next free REQ-n (suggestions, SPEC 5.0a); retries once on a key race. */
+  addRequirement: async (projectId: string, title: string, body: string): Promise<Requirement> => {
+    for (let attempt = 0; ; attempt++) {
+      const keys = check(
+        await supabase.from("requirements").select("key").eq("project_id", projectId),
+      ).map((r) => r.key)
+      const res = await supabase
+        .from("requirements")
+        .insert({ project_id: projectId, key: nextRequirementKey(keys), title, body })
+        .select()
+        .single()
+      if (res.error?.code === "23505" && attempt === 0) continue
+      return requirementFromRow(check(res))
+    }
+  },
+
   deleteRequirement: async (id: string): Promise<void> => {
     check(await supabase.from("requirements").delete().eq("id", id))
   },
 
   // ---- bug reports ----------------------------------------------------------
+  /** All bugs of the project, newest first (the tracker filters them in code). */
   listBugReports: async (projectId: string): Promise<BugReport[]> =>
     check(
       await supabase
         .from("bug_reports")
         .select("*")
         .eq("project_id", projectId)
-        .order("created_at", { ascending: false })
-        .limit(50),
+        .order("created_at", { ascending: false }),
     ).map(bugReportFromRow),
 
   /** Inserts a new report, or updates it when `id` is given (reopened from history). */
@@ -268,12 +303,40 @@ export const api = {
       generated: v.generated,
       markdown: v.markdown,
     }
-    const table = supabase.from("bug_reports")
-    const res = v.id
-      ? await table.update(values).eq("id", v.id).select().single()
-      : await table.insert(values).select().single()
-    return bugReportFromRow(check(res))
+    if (v.id) {
+      const res = await supabase.from("bug_reports").update(values).eq("id", v.id).select().single()
+      return bugReportFromRow(check(res))
+    }
+    // New bug: next free BUG-n of the project (SPEC 5.1a). The unique index catches
+    // a parallel save; one retry with fresh keys covers it.
+    for (let attempt = 0; ; attempt++) {
+      const keys = check(
+        await supabase.from("bug_reports").select("key").eq("project_id", v.projectId),
+      ).map((r) => r.key)
+      const res = await supabase
+        .from("bug_reports")
+        .insert({ ...values, key: nextBugKey(keys) })
+        .select()
+        .single()
+      if (res.error?.code === "23505" && attempt === 0) continue
+      return bugReportFromRow(check(res))
+    }
   },
+
+  /** Changes only the status; the database records the change in the history. */
+  setBugStatus: async (id: string, status: BugStatus): Promise<BugReport> =>
+    bugReportFromRow(
+      check(await supabase.from("bug_reports").update({ status }).eq("id", id).select().single()),
+    ),
+
+  bugStatusHistory: async (bugId: string): Promise<BugStatusChange[]> =>
+    check(
+      await supabase
+        .from("bug_status_changes")
+        .select("*")
+        .eq("bug_id", bugId)
+        .order("created_at"),
+    ).map(statusChangeFromRow),
 
   deleteBugReport: async (id: string): Promise<void> => {
     check(await supabase.from("bug_reports").delete().eq("id", id))

@@ -31,6 +31,7 @@ function fake(opts: {
   callsLastDay?: number
   email?: string
   authed?: boolean
+  requirements?: string[]
 } = {}): Fake {
   const usage: Fake["usage"] = []
   const calls: GenerateRequest[] = []
@@ -47,6 +48,7 @@ function fake(opts: {
   const db: UserDb = {
     getProject: () => Promise.resolve(opts.projectRow === undefined ? project() : opts.projectRow),
     assetPaths: (_p, ids) => Promise.resolve(ids.map((id) => `u/${PROJECT_ID}/${id}.png`)),
+    requirementTitles: () => Promise.resolve(opts.requirements ?? []),
     downloadImage: () =>
       Promise.resolve({ mimeType: "image/png", bytes: new Uint8Array([1, 2, 3]) }),
     countCalls: (since) => {
@@ -334,5 +336,86 @@ Deno.test("both models overloaded ends in rate_limited", async () => {
   f.deps.fallbackProvider = alwaysOverloaded("lite")
   const res = await handle(polish(), f.deps)
   assertEquals(res.status, 429)
-  assertEquals(f.sleeps, [1000, 1000, 2000])
+  assertEquals(f.sleeps, [1000, 1000]) // one retry each when a fallback exists
+})
+
+Deno.test("a call timeout (504) also switches to the fallback", async () => {
+  const f = fake({
+    provider: {
+      model: "main",
+      mock: false,
+      generate: () => Promise.reject(new ProviderError("main did not answer within 25 s.", 504)),
+    },
+  })
+  f.deps.fallbackProvider = named("lite")
+  const res = await handle(polish(), f.deps)
+  assertEquals(res.status, 200)
+  assertEquals((await res.json()).usage.model, "lite")
+})
+
+Deno.test("after a switch the next request goes straight to the fallback", async () => {
+  let mainCalls = 0
+  const main: LLMProvider = {
+    model: "main",
+    mock: false,
+    generate: () => {
+      mainCalls++
+      return Promise.reject(new ProviderError("overloaded", 503))
+    },
+  }
+  const f = fake({ provider: main })
+  f.deps.fallbackProvider = named("lite")
+  f.deps.breaker = { until: 0 }
+  await handle(polish(), f.deps)
+  assertEquals(mainCalls, 2)
+  const res = await handle(polish(), f.deps)
+  assertEquals(res.status, 200)
+  assertEquals(mainCalls, 2) // skipped while the breaker is open
+  f.deps.breaker.until = 0
+  await handle(polish(), f.deps)
+  assertEquals(mainCalls, 4) // tried again once it closes
+})
+
+const suggest = (input: Record<string, unknown> = {}, outputLanguage = "en") =>
+  post({ task: "requirements.suggest", projectId: PROJECT_ID, outputLanguage, input })
+
+Deno.test("requirements.suggest returns 3 suggestions and skips existing and excluded titles", async () => {
+  const f = fake({ requirements: ["Apply a discount code at checkout"] })
+  const res = await handle(
+    suggest({ hint: "focus on accounts", exclude: ["Reset a forgotten password"] }),
+    f.deps,
+  )
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  assertEquals(body.data.suggestions.length, 3)
+  const titles = body.data.suggestions.map((s: { title: string }) => s.title)
+  assert(!titles.includes("Apply a discount code at checkout"))
+  assert(!titles.includes("Reset a forgotten password"))
+  const text = f.calls[0].parts.map((p) => ("text" in p ? p.text : "")).join("\n")
+  assert(text.includes('<input name="existing_requirements">'))
+  assert(text.includes('<input name="excluded_titles">'))
+  assert(text.includes('<input name="hint">\nfocus on accounts'))
+  assert(f.calls[0].system.includes("Propose 3 requirements"))
+})
+
+Deno.test("requirements.suggest rewrite asks for one version with the user's details", async () => {
+  const f = fake()
+  const res = await handle(
+    suggest({
+      rewrite: { title: "Apply a discount code", body: "As a…", details: "one code only" },
+    }),
+    f.deps,
+  )
+  const body = await res.json()
+  assertEquals(body.data.suggestions.length, 1)
+  assert(f.calls[0].system.includes("Return exactly one suggestion."))
+  const text = f.calls[0].parts.map((p) => ("text" in p ? p.text : "")).join("\n")
+  assert(text.includes('<input name="details">\none code only'))
+})
+
+Deno.test("requirements.suggest rejects unknown input fields", async () => {
+  const f = fake()
+  const res = await handle(suggest({ count: 10 }), f.deps)
+  assertEquals(res.status, 400)
+  assertEquals(f.calls.length, 0)
 })

@@ -12,6 +12,7 @@ export type Database = {
           expected: string
           generated: boolean
           id: string
+          key: string
           markdown: string
           notes_for_reporter: NonNullable<Json>
           owner_id: string
@@ -19,6 +20,8 @@ export type Database = {
           project_id: string
           raw_notes: string
           severity: Database["public"]["Enums"]["severity"]
+          status: Database["public"]["Enums"]["bug_status"]
+          status_changed_at: string
           steps: NonNullable<Json>
           title: string
           updated_at: string
@@ -32,6 +35,7 @@ export type Database = {
           expected?: string
           generated?: boolean
           id?: string
+          key: string
           markdown?: string
           notes_for_reporter?: NonNullable<Json>
           owner_id?: string
@@ -39,6 +43,8 @@ export type Database = {
           project_id: string
           raw_notes?: string
           severity?: Database["public"]["Enums"]["severity"]
+          status?: Database["public"]["Enums"]["bug_status"]
+          status_changed_at?: string
           steps?: NonNullable<Json>
           title: string
           updated_at?: string
@@ -51,6 +57,7 @@ export type Database = {
           expected?: string
           generated?: boolean
           id?: string
+          key?: string
           markdown?: string
           notes_for_reporter?: NonNullable<Json>
           owner_id?: string
@@ -58,6 +65,8 @@ export type Database = {
           project_id?: string
           raw_notes?: string
           severity?: Database["public"]["Enums"]["severity"]
+          status?: Database["public"]["Enums"]["bug_status"]
+          status_changed_at?: string
           steps?: NonNullable<Json>
           title?: string
           updated_at?: string
@@ -65,6 +74,55 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "bug_reports_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bug_status_changes: {
+        Row: {
+          bug_id: string
+          created_at: string
+          from_status: Database["public"]["Enums"]["bug_status"] | null
+          id: string
+          owner_id: string
+          project_id: string
+          to_status: Database["public"]["Enums"]["bug_status"]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          bug_id: string
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["bug_status"] | null
+          id?: string
+          owner_id?: string
+          project_id: string
+          to_status: Database["public"]["Enums"]["bug_status"]
+          updated_at?: string
+        }
+        Update: {
+          bug_id?: string
+          created_at?: string
+          from_status?: Database["public"]["Enums"]["bug_status"] | null
+          id?: string
+          owner_id?: string
+          project_id?: string
+          to_status?: Database["public"]["Enums"]["bug_status"]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bug_status_changes_bug_id_fkey"
+            columns: ["bug_id"]
+            isOneToOne: false
+            referencedRelation: "bug_reports"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bug_status_changes_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
@@ -255,6 +313,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
+      bug_status: "new" | "in_progress" | "ready_for_retest" | "closed" | "reopened" | "rejected"
       llm_status: "ok" | "error" | "rate_limited"
       platform: "web" | "desktop" | "mobile"
       priority: "highest" | "high" | "medium" | "low" | "lowest"
@@ -370,6 +429,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      bug_status: ["new", "in_progress", "ready_for_retest", "closed", "reopened", "rejected"],
       llm_status: ["ok", "error", "rate_limited"],
       platform: ["web", "desktop", "mobile"],
       priority: ["highest", "high", "medium", "low", "lowest"],

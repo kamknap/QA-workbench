@@ -44,7 +44,11 @@ export const mockBugReports: BugReport[] = [
     notesForReporter: [],
     assetIds: [],
     generated: true,
+    key: "BUG-3",
+    status: "new",
+    statusChangedAt: "2026-12-19T14:05:00Z",
     createdAt: "2026-12-19T14:05:00Z",
+    updatedAt: "2026-12-19T14:05:00Z",
   },
   {
     id: "br-2",
@@ -64,7 +68,11 @@ export const mockBugReports: BugReport[] = [
     notesForReporter: [],
     assetIds: [],
     generated: true,
+    key: "BUG-2",
+    status: "in_progress",
+    statusChangedAt: "2026-12-17T10:22:00Z",
     createdAt: "2026-12-17T10:22:00Z",
+    updatedAt: "2026-12-17T10:22:00Z",
   },
   {
     id: "br-1",
@@ -80,7 +88,11 @@ export const mockBugReports: BugReport[] = [
     notesForReporter: [],
     assetIds: [],
     generated: true,
+    key: "BUG-1",
+    status: "closed",
+    statusChangedAt: "2026-12-12T08:47:00Z",
     createdAt: "2026-12-12T08:47:00Z",
+    updatedAt: "2026-12-12T08:47:00Z",
   },
 ]
 

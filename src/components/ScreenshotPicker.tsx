@@ -1,0 +1,71 @@
+import { Check } from "lucide-react"
+import { MAX_IMAGES } from "@shared/tasks.ts"
+import type { ProjectAsset } from "@/lib/schemas"
+import { cn } from "@/lib/utils"
+
+/** Toggle up to MAX_IMAGES project screenshots to send with an AI request. */
+export function ScreenshotPicker({
+  assets,
+  selected,
+  onChange,
+  label,
+  emptyText,
+  columns = 4,
+}: {
+  assets: ProjectAsset[]
+  selected: string[]
+  onChange: (ids: string[]) => void
+  label: string
+  emptyText: string
+  columns?: 3 | 4
+}) {
+  return (
+    <fieldset className="grid gap-1.5" data-testid="screenshot-picker">
+      <legend className="mb-1.5 text-sm font-medium">
+        {label}{" "}
+        <span className="font-normal text-muted-foreground">
+          ({selected.length}/{MAX_IMAGES})
+        </span>
+      </legend>
+      {assets.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">{emptyText}</p>
+      ) : (
+        <ul className={cn("grid gap-2", columns === 3 ? "grid-cols-3" : "grid-cols-4")}>
+          {assets.map((a) => {
+            const on = selected.includes(a.id)
+            return (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={a.caption}
+                  title={a.caption}
+                  onClick={() =>
+                    onChange(
+                      on
+                        ? selected.filter((x) => x !== a.id)
+                        : selected.length < MAX_IMAGES
+                          ? [...selected, a.id]
+                          : selected,
+                    )
+                  }
+                  className={cn(
+                    "relative block w-full overflow-hidden rounded-md border-2 transition",
+                    on ? "border-primary" : "border-transparent opacity-70 hover:opacity-100",
+                  )}
+                >
+                  <img src={a.url} alt="" className="aspect-[16/10] w-full object-cover" />
+                  {on && (
+                    <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="size-3" aria-hidden />
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </fieldset>
+  )
+}

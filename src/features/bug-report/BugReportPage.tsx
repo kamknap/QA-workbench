@@ -1,5 +1,6 @@
-import { Bug, Check, PenLine } from "lucide-react"
+import { Bug, PenLine } from "lucide-react"
 import { useState } from "react"
+import { useLocation } from "react-router"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
 import { NoProjectState } from "@/components/NoProjectState"
@@ -7,6 +8,7 @@ import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
+import { ScreenshotPicker } from "@/components/ScreenshotPicker"
 import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
 import { useGenerate } from "@/components/useGenerate"
 import { Button } from "@/components/ui/button"
@@ -23,9 +25,12 @@ import { bugReportToJiraMarkdown } from "@/lib/format/bug-report"
 import { callLlm } from "@/lib/llm"
 import { useAssets, useSaveBugReport } from "@/lib/queries"
 import type { BugReport, BugReportDraft } from "@/lib/schemas"
-import { cn } from "@/lib/utils"
 import { BugReportEditor } from "./BugReportEditor"
 import { BugReportHistory } from "./BugReportHistory"
+
+/** Long option labels are cut with an ellipsis instead of widening the column. */
+const SELECT_FIT =
+  "w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
 
 const NO_ENV = "__none"
 
@@ -68,6 +73,33 @@ export function BugReportPage() {
   const save = useSaveBugReport(project?.id ?? "")
   const { data: assets = [] } = useAssets(project?.id ?? "")
 
+  const openFromHistory = (r: BugReport, copy = false) => {
+    setNotes(r.rawNotes)
+    setSelected(r.assetIds.filter((id) => assets.some((a) => a.id === id)))
+    setOrigin({ savedId: copy ? null : r.id, generated: r.generated })
+    const d: BugReportDraft = {
+      title: r.title,
+      steps: r.steps.length ? r.steps : [""],
+      expected: r.expected,
+      actual: r.actual,
+      environment: r.environment,
+      severity: r.severity,
+      priority: r.priority,
+      notesForReporter: r.notesForReporter,
+    }
+    gen.set(copy ? { ...d, title: `${d.title} ${t("br.copySuffix")}`.slice(0, 120) } : d)
+  }
+  // "Open in Bug Report" from the tracker passes the bug in the navigation state.
+  // It is loaded once per navigation, during render (no effect needed).
+  const location = useLocation()
+  const incoming = (location.state as { openBug?: BugReport } | null)?.openBug
+  const { isSuccess: assetsLoaded } = useAssets(project?.id ?? "")
+  const [handled, setHandled] = useState<string | null>(null)
+  if (incoming && assetsLoaded && handled !== location.key) {
+    setHandled(location.key)
+    openFromHistory(incoming)
+  }
+
   if (!project) return isLoading ? null : <NoProjectState />
 
   const draft = gen.state.status === "success" ? gen.state.data : null
@@ -94,7 +126,7 @@ export function BugReportPage() {
       {
         onSuccess: (saved) => {
           setOrigin((o) => ({ ...o, savedId: saved.id }))
-          toast.success(t("br.saved"))
+          toast.success(t("br.savedKey", { key: saved.key }))
         },
         onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
       },
@@ -123,23 +155,6 @@ export function BugReportPage() {
     })
   }
 
-  const openFromHistory = (r: BugReport, copy = false) => {
-    setNotes(r.rawNotes)
-    setSelected(r.assetIds.filter((id) => assets.some((a) => a.id === id)))
-    setOrigin({ savedId: copy ? null : r.id, generated: r.generated })
-    const d: BugReportDraft = {
-      title: r.title,
-      steps: r.steps.length ? r.steps : [""],
-      expected: r.expected,
-      actual: r.actual,
-      environment: r.environment,
-      severity: r.severity,
-      priority: r.priority,
-      notesForReporter: r.notesForReporter,
-    }
-    gen.set(copy ? { ...d, title: `${d.title} ${t("br.copySuffix")}`.slice(0, 120) } : d)
-  }
-
   return (
     <div className="grid gap-4">
       <PageHeader title={t("br.title")} description={t("br.description")} />
@@ -165,12 +180,12 @@ export function BugReportPage() {
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
+                  <div className="grid min-w-0 gap-1.5">
                     <Label htmlFor="br-input-env">{t("br.environment")}</Label>
                     <Select value={env} onValueChange={setEnv}>
                       <SelectTrigger
                         id="br-input-env"
-                        className="w-full"
+                        className={SELECT_FIT}
                         data-testid="input-environment"
                       >
                         <SelectValue />
@@ -186,12 +201,12 @@ export function BugReportPage() {
                     </Select>
                   </div>
 
-                  <div className="grid gap-1.5">
+                  <div className="grid min-w-0 gap-1.5">
                     <Label htmlFor="br-input-device">{t("br.device")}</Label>
                     <Select value={device} onValueChange={setDevice}>
                       <SelectTrigger
                         id="br-input-device"
-                        className="w-full"
+                        className={SELECT_FIT}
                         data-testid="input-device"
                       >
                         <SelectValue />
@@ -208,57 +223,13 @@ export function BugReportPage() {
                   </div>
                 </div>
 
-                <fieldset className="grid gap-1.5">
-                  <legend className="mb-1.5 text-sm font-medium">
-                    {t("br.screenshots")}{" "}
-                    <span className="font-normal text-muted-foreground">({selected.length}/5)</span>
-                  </legend>
-                  {assets.length === 0 ? (
-                    <p className="text-[13px] text-muted-foreground">{t("br.noScreenshots")}</p>
-                  ) : (
-                    <ul className="grid grid-cols-4 gap-2">
-                      {assets.map((a) => {
-                        const on = selected.includes(a.id)
-                        return (
-                          <li key={a.id}>
-                            <button
-                              type="button"
-                              aria-pressed={on}
-                              aria-label={a.caption}
-                              title={a.caption}
-                              onClick={() =>
-                                setSelected((s) =>
-                                  on
-                                    ? s.filter((x) => x !== a.id)
-                                    : s.length < 5
-                                      ? [...s, a.id]
-                                      : s,
-                                )
-                              }
-                              className={cn(
-                                "relative block w-full overflow-hidden rounded-md border-2 transition",
-                                on
-                                  ? "border-primary"
-                                  : "border-transparent opacity-70 hover:opacity-100",
-                              )}
-                            >
-                              <img
-                                src={a.url}
-                                alt=""
-                                className="aspect-[16/10] w-full object-cover"
-                              />
-                              {on && (
-                                <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                                  <Check className="size-3" aria-hidden />
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-                </fieldset>
+                <ScreenshotPicker
+                  assets={assets}
+                  selected={selected}
+                  onChange={setSelected}
+                  label={t("br.screenshots")}
+                  emptyText={t("br.noScreenshots")}
+                />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-muted-foreground">

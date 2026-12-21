@@ -15,7 +15,9 @@ import { TEST_CASES_ENABLED } from "@/app/features"
 import { useDeleteRequirement, useLinks, useRequirements } from "@/lib/queries"
 import { nextRequirementKey } from "@/lib/requirement-key"
 import { cn } from "@/lib/utils"
+import { AiActionButton } from "@/components/AiActionButton"
 import { RequirementDialog, type RequirementDraft } from "./RequirementDialog"
+import { SuggestRequirementsDialog } from "./SuggestRequirementsDialog"
 
 /**
  * Requirements of one project with add / edit / delete.
@@ -34,6 +36,7 @@ export function RequirementList({
   const navigate = useNavigate()
   const { t, tp } = useI18n()
   const [editing, setEditing] = useState<{ draft: RequirementDraft; n: number } | null>(null)
+  const [suggesting, setSuggesting] = useState<number | null>(null)
 
   const openNew = () =>
     setEditing({
@@ -55,6 +58,16 @@ export function RequirementList({
     >
       <Plus /> {t("req.add")}
     </Button>
+  )
+  const suggestButton = (
+    <AiActionButton
+      variant={compact ? "ghost" : "outline"}
+      size="sm"
+      onClick={() => setSuggesting(Date.now())}
+      data-testid="suggest-requirements"
+    >
+      {t("req.suggest")}
+    </AiActionButton>
   )
 
   return (
@@ -153,8 +166,26 @@ export function RequirementList({
           })}
         </ul>
       )}
-      {compact && <div>{addButton}</div>}
-      {!compact && <div className="order-first flex justify-end">{addButton}</div>}
+      {compact && (
+        <div className="flex flex-wrap gap-1">
+          {addButton}
+          {suggestButton}
+        </div>
+      )}
+      {!compact && (
+        <div className="order-first flex flex-wrap justify-end gap-2">
+          {suggestButton}
+          {addButton}
+        </div>
+      )}
+      {suggesting !== null && (
+        <SuggestRequirementsDialog
+          key={suggesting}
+          projectId={projectId}
+          open
+          onOpenChange={(o) => !o && setSuggesting(null)}
+        />
+      )}
       {editing && (
         <RequirementDialog
           key={editing.n}

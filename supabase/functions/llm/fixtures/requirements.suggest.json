@@ -1,0 +1,66 @@
+{
+  "en": {
+    "pool": [
+      {
+        "title": "Apply a discount code at checkout",
+        "body": "As a Customer, I want to apply a discount code in the cart, so that I pay the promotional price.\n\n- A valid code reduces the total and shows the discount as a separate line.\n- An invalid or expired code shows an error and leaves the total unchanged.\n- Only one code can be applied at a time.\n- The discount is recalculated when the cart changes."
+      },
+      {
+        "title": "Reset a forgotten password",
+        "body": "As a Customer, I want to reset my password by email, so that I can sign in again.\n\n- The reset link is sent only to a registered email address.\n- The link expires after a limited time and works once.\n- The new password must meet the password rules.\n- After the reset, other sessions of the account are signed out."
+      },
+      {
+        "title": "Track the status of an order",
+        "body": "As a Customer, I want to see the current status of my order, so that I know when it will arrive.\n\n- The order list shows each order with its status and date.\n- The status changes are shown in order with their time.\n- A customer sees only their own orders."
+      },
+      {
+        "title": "Manage product stock as an admin",
+        "body": "As an Admin, I want to change the stock of a product, so that customers cannot buy items that are not available.\n\n- The stock cannot be negative.\n- A product with zero stock shows as unavailable and cannot be added to the cart.\n- Every stock change is saved with the admin and the time."
+      },
+      {
+        "title": "Save the cart between sessions",
+        "body": "As a signed-in Customer, I want my cart to be kept when I sign out, so that I can finish the purchase later.\n\n- Items and quantities are restored after signing in again.\n- Items that are no longer available are marked in the cart.\n- Prices are recalculated with current prices."
+      },
+      {
+        "title": "Search products by name",
+        "body": "As a Customer, I want to search products by name, so that I find what I need quickly.\n\n- Results match the search text regardless of letter case.\n- A search with no results shows a clear message.\n- Results can be opened directly from the list."
+      }
+    ],
+    "rewrite": {
+      "title": "Apply one discount code in the cart with clear feedback",
+      "body": "As a Customer, I want to apply a discount code in the cart and see immediately how it changes the total, so that I know what I will pay.\n\n- A valid code reduces the total and shows the discount as a separate line with the code name.\n- An invalid code shows the reason (unknown, expired, minimum order not reached).\n- Applying a second code replaces the first one after a confirmation.\n- The discount is recalculated when quantities change."
+    }
+  },
+  "pl": {
+    "pool": [
+      {
+        "title": "Zastosowanie kodu rabatowego w koszyku",
+        "body": "Jako Klient chcę zastosować kod rabatowy w koszyku, aby zapłacić cenę promocyjną.\n\n- Poprawny kod obniża sumę i jest pokazany jako osobna pozycja.\n- Niepoprawny lub wygasły kod pokazuje błąd i nie zmienia sumy.\n- Naraz można zastosować tylko jeden kod.\n- Rabat jest przeliczany po zmianie zawartości koszyka."
+      },
+      {
+        "title": "Reset zapomnianego hasła",
+        "body": "Jako Klient chcę zresetować hasło przez e-mail, aby znów się zalogować.\n\n- Link resetujący jest wysyłany tylko na zarejestrowany adres.\n- Link wygasa po ograniczonym czasie i działa jeden raz.\n- Nowe hasło musi spełniać zasady haseł.\n- Po resecie pozostałe sesje konta są wylogowane."
+      },
+      {
+        "title": "Śledzenie statusu zamówienia",
+        "body": "Jako Klient chcę widzieć aktualny status zamówienia, aby wiedzieć, kiedy dotrze.\n\n- Lista zamówień pokazuje każde zamówienie ze statusem i datą.\n- Zmiany statusu są pokazane po kolei z godziną.\n- Klient widzi tylko swoje zamówienia."
+      },
+      {
+        "title": "Zarządzanie stanem magazynowym przez admina",
+        "body": "Jako Admin chcę zmienić stan magazynowy produktu, aby klienci nie kupowali niedostępnych rzeczy.\n\n- Stan nie może być ujemny.\n- Produkt ze stanem zero jest niedostępny i nie da się go dodać do koszyka.\n- Każda zmiana stanu jest zapisana z adminem i czasem."
+      },
+      {
+        "title": "Zachowanie koszyka między sesjami",
+        "body": "Jako zalogowany Klient chcę, aby koszyk został zachowany po wylogowaniu, aby dokończyć zakup później.\n\n- Produkty i ilości wracają po ponownym zalogowaniu.\n- Produkty, które nie są już dostępne, są oznaczone w koszyku.\n- Ceny są przeliczane według aktualnego cennika."
+      },
+      {
+        "title": "Wyszukiwanie produktów po nazwie",
+        "body": "Jako Klient chcę wyszukiwać produkty po nazwie, aby szybko znaleźć to, czego potrzebuję.\n\n- Wyniki pasują do wpisanego tekstu bez względu na wielkość liter.\n- Wyszukiwanie bez wyników pokazuje czytelny komunikat.\n- Wynik można otworzyć bezpośrednio z listy."
+      }
+    ],
+    "rewrite": {
+      "title": "Zastosowanie jednego kodu rabatowego z czytelną informacją zwrotną",
+      "body": "Jako Klient chcę zastosować kod rabatowy w koszyku i od razu zobaczyć, jak zmienia sumę, aby wiedzieć, ile zapłacę.\n\n- Poprawny kod obniża sumę i jest pokazany jako osobna pozycja z nazwą kodu.\n- Niepoprawny kod pokazuje powód (nieznany, wygasły, za niska wartość zamówienia).\n- Zastosowanie drugiego kodu zastępuje pierwszy po potwierdzeniu.\n- Rabat jest przeliczany po zmianie ilości."
+    }
+  }
+}
