@@ -306,3 +306,33 @@ Deno.test("a database error object becomes a readable message, not [object Objec
   const body = await res.json()
   assertEquals(body.error.message, "permission denied for table llm_usage")
 })
+
+const alwaysOverloaded = (model: string): LLMProvider => ({
+  model,
+  mock: false,
+  generate: () => Promise.reject(new ProviderError("overloaded", 503)),
+})
+
+const named = (model: string): LLMProvider => {
+  const inner = new MockProvider()
+  return { model, mock: false, generate: (r) => inner.generate(r) }
+}
+
+Deno.test("fallback model answers when the main one stays overloaded", async () => {
+  const f = fake({ provider: alwaysOverloaded("main") })
+  f.deps.fallbackProvider = named("lite")
+  const res = await handle(polish(), f.deps)
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  assertEquals(body.usage.model, "lite")
+  assertEquals(f.sleeps, [1000]) // one quicker retry on the main model before switching
+  assertEquals(f.usage, [{ status: "ok", task: "bug_report.polish" }])
+})
+
+Deno.test("both models overloaded ends in rate_limited", async () => {
+  const f = fake({ provider: alwaysOverloaded("main") })
+  f.deps.fallbackProvider = alwaysOverloaded("lite")
+  const res = await handle(polish(), f.deps)
+  assertEquals(res.status, 429)
+  assertEquals(f.sleeps, [1000, 1000, 2000])
+})

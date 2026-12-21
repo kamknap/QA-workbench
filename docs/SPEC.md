@@ -53,7 +53,7 @@ Response: `{ "data": <validated task output>, "usage": { ... } }` or `{ "error":
 
 Mock mode: if secret `LLM_MOCK=true`, return fixtures from `supabase/functions/llm/fixtures/<task>.json` (keyed by output language); every response carries `usage.mock`, which Settings shows. Test hooks in the user's text: `#fail` returns invalid output, `#ratelimit` behaves like a Gemini 429. E2E tests use mock mode: deterministic and no quota used.
 
-Secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`, optional `LLM_MOCK`.
+Secrets: `GEMINI_API_KEY`, `GEMINI_MODEL`, `ALLOWED_EMAILS`, optional `GEMINI_FALLBACK_MODEL` (a second model tried once `GEMINI_MODEL` stays at 429/503 after one retry) and `LLM_MOCK`.
 
 ### 2.2 Provider abstraction
 
@@ -272,3 +272,4 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-20 · Keepalive: `keepalive.yml` runs every 3 days and makes one anonymous REST query (`projects?select=id&limit=1`); it needs the `SUPABASE_PROJECT_REF` secret and the `SUPABASE_PUBLISHABLE_KEY` repository variable, and skips with a notice without them. · The publishable key is public by design, so it is a variable, not a secret.
 - 2026-12-21 · Explicit Data API grants (`20261221130000_data_api_grants.sql`): revoke the default table privileges from `anon`/`authenticated`, then grant `authenticated` exactly what the app uses (`llm_usage` is select/insert only) and `anon` only `select (id)` on `projects` for the keepalive. · New Supabase projects no longer expose tables automatically, so production returned "permission denied" while the local stack still had the old defaults; this makes local, CI and production identical.
 - 2026-12-21 · Deploy workflow extracts the 20-letter ref from `SUPABASE_PROJECT_REF` (also from a pasted URL). The CI token is scoped to the project: Edge Functions read/write, Connection pooling, Project settings, API keys and API key secrets read only. · GitHub runners have no IPv6, so the CLI reaches the database through the IPv4 pooler, whose address it reads with the token.
+- 2026-12-21 · Fallback model: optional secret `GEMINI_FALLBACK_MODEL` (production: `gemini-3.5-flash-lite`, main `gemini-3.8-flash`). When the main model still answers 429/503 after one backed-off retry, the function switches to the fallback for the rest of the request; usage reports the model that answered. · Asked by the owner after the free-tier main model returned 503 "overloaded" on the first production test.
