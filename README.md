@@ -96,6 +96,6 @@ E2E tests use the local stack only: the secret key there is the CLI's well-known
 ## CI/CD
 
 - **CI** (every PR): lint, typecheck, unit tests, build; Deno fmt, lint, check and tests; E2E on a local Supabase stack with the function in mock mode; a check that `src/lib/database.types.ts` matches the migrations.
-- **Frontend**: Cloudflare Workers Builds (`npm run build`, `npx wrangler deploy`), preview builds per branch. The Cloudflare Workers and Pages GitHub app must have access to this repository (github.com → Settings → Applications → Cloudflare Workers and Pages → Repository access); without it, pushes to `main` silently stop building. Builds do not report back to GitHub: check them under Workers & Pages → qa-workbench → Deployments.
+- **Frontend**: Cloudflare Workers Builds (`npm run build`, `npx wrangler deploy`), preview builds per branch. The Cloudflare Workers and Pages GitHub app must have access to this repository (github.com → Settings → Applications → Cloudflare Workers and Pages → Repository access); without it, pushes to `main` silently stop building. Each build reports a `Workers Builds: qa-workbench` check on the commit or PR; its log is in Workers & Pages → qa-workbench → Deployments.
 - **Backend**: `deploy-supabase.yml` applies migrations and deploys the function on merges to `main`. Its job is the green `deploy` check on `main` commits; it covers Supabase only, not the frontend.
 - **Keepalive**: `keepalive.yml` queries the database every 3 days so the free project is not paused.
