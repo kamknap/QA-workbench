@@ -29,6 +29,7 @@ import {
   type TestCase,
 } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
+import { ExportMenu } from "./ExportMenu"
 import { TestCaseSheet } from "./TestCaseSheet"
 
 export function TestCasesPage() {
@@ -129,9 +130,22 @@ export function TestCasesPage() {
         title={t("tcl.title")}
         description={t("tcl.description")}
         actions={
-          <Button size="sm" onClick={addCase} data-testid="add-test-case">
-            <Plus /> {t("tcl.add")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <ExportMenu
+              cases={() =>
+                (selected.length > 0 ? selectedCases : visible).map((tc) => ({
+                  ...tc,
+                  requirementKeys: reqKeysOf(tc),
+                }))
+              }
+              selectedCount={selected.length}
+              requirements={requirements}
+              projectName={project.name}
+            />
+            <Button size="sm" onClick={addCase} data-testid="add-test-case">
+              <Plus /> {t("tcl.add")}
+            </Button>
+          </div>
         }
       />
 

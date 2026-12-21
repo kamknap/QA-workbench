@@ -142,3 +142,40 @@ def test_other_user_cannot_read_or_link_test_cases(
         assert res.status == 403
     finally:
         user.delete_project(other_project["id"])
+
+
+def test_export_filtered_and_selected_cases(page: Page, project: dict, user: SupabaseUser) -> None:
+    req = add_req(user, project, "REQ-1", "Change the cart quantity")
+    a = add_tc(user, project, "TC-001", "Quantity 0 is rejected, with an error", technique="boundary_value_analysis")
+    add_tc(user, project, "TC-002", "Checkout works", tags=["smoke"])
+    user.insert("requirement_test_links", {"project_id": project["id"], "requirement_id": req["id"], "test_case_id": a["id"]})
+    page.goto("/test-cases")
+
+    # Without a selection the export covers what the filters show.
+    page.get_by_label("Search").fill("quantity")
+    expect(page.get_by_test_id("tc-row-TC-002")).to_be_hidden()
+    page.get_by_test_id("export-menu").click()
+    expect(page.get_by_role("menu")).to_contain_text("1 case shown by the filters")
+    with page.expect_download() as info:
+        page.get_by_test_id("export-csv").click()
+    download = info.value
+    assert download.suggested_filename.endswith(".csv")
+    assert "-test-cases-" in download.suggested_filename
+    csv = open(download.path(), encoding="utf-8-sig").read()
+    lines = csv.strip().split("\n")
+    assert lines[0].startswith("Key,Title,Requirements,Type,Technique")
+    assert len(lines) == 2
+    assert lines[1].startswith('TC-001,"Quantity 0 is rejected, with an error",REQ-1,')
+
+    # With a selection, only the selected cases are exported.
+    page.get_by_label("Search").fill("")
+    page.get_by_test_id("tc-row-TC-002").get_by_role("checkbox").check()
+    page.get_by_test_id("export-menu").click()
+    expect(page.get_by_role("menu")).to_contain_text("1 selected case")
+    with page.expect_download() as info:
+        page.get_by_test_id("export-gherkin").click()
+    feature = open(info.value.path(), encoding="utf-8").read()
+    assert info.value.suggested_filename.endswith(".feature")
+    assert "Feature: Test cases without a requirement" in feature
+    assert "@TC-002 @smoke" in feature
+    assert "TC-001" not in feature
