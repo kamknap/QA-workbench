@@ -28,9 +28,17 @@ jobs:
           if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
             echo "::notice::Supabase secrets are not set yet; skipping deploy."
             echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          # Accept the bare ref or a pasted URL that contains it (https://<ref>.supabase.co,
+          # .../dashboard/project/<ref>); refs are 20 lowercase letters.
+          ref=$(printf '%s' "$SUPABASE_PROJECT_REF" | grep -oE '[a-z]{20}' | head -n 1 || true)
+          if [ -z "$ref" ]; then
+            echo "::error::SUPABASE_PROJECT_REF must be the project ref: the 20 lowercase letters in https://<ref>.supabase.co."
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         if: steps.secrets.outputs.ready == 'true'
       - uses: actions/setup-node@v7
@@ -40,9 +48,11 @@ jobs:
           cache: npm
       - run: npm ci
         if: steps.secrets.outputs.ready == 'true'
+      # GitHub runners have no IPv6, so the CLI reaches the database through the IPv4 pooler,
+      # whose address it reads with the access token (permission "Connection pooling: Read").
       - name: Apply migrations
         if: steps.secrets.outputs.ready == 'true'
-        run: npx supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
+        run: npx supabase db push --remote="${{ steps.secrets.outputs.ref }}" --password "$SUPABASE_DB_PASSWORD" --yes
       - name: Deploy the llm function
         if: steps.secrets.outputs.ready == 'true'
-        run: npx supabase functions deploy llm --remote="$SUPABASE_PROJECT_REF" --use-api --yes
+        run: npx supabase functions deploy llm --remote="${{ steps.secrets.outputs.ref }}" --use-api --yes
