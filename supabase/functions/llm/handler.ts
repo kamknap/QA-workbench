@@ -122,6 +122,15 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(bin)
 }
 
+/** Readable text for any thrown value; supabase-js errors are plain objects, not Errors. */
+export function messageOf(e: unknown): string {
+  if (e instanceof Error) return e.message
+  if (e && typeof e === "object" && typeof (e as { message?: unknown }).message === "string") {
+    return (e as { message: string }).message
+  }
+  return typeof e === "string" ? e : JSON.stringify(e)
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS })
   if (req.method !== "POST") return fail(new LlmFailure("bad_request", "Use POST."))
@@ -156,9 +165,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   try {
     return await run(name, input.data, projectId, outputLanguage, deps.provider, db, deps, started)
   } catch (e) {
-    const failure = e instanceof LlmFailure
-      ? e
-      : new LlmFailure("provider_error", e instanceof Error ? e.message : String(e))
+    const failure = e instanceof LlmFailure ? e : new LlmFailure("provider_error", messageOf(e))
     // Rejections before the model call (limits, confidential, missing project) are not usage.
     if (
       !["project_not_found", "confidential_project", "local_limit", "not_configured", "bad_request"]
@@ -276,7 +283,7 @@ async function run(
           e.retryAfter,
         )
       }
-      throw new LlmFailure("provider_error", e instanceof Error ? e.message : String(e))
+      throw new LlmFailure("provider_error", messageOf(e))
     }
     inputTokens += result.usage.inputTokens
     outputTokens += result.usage.outputTokens

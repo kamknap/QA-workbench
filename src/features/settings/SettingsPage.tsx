@@ -54,7 +54,7 @@ export function SettingsPage() {
   const { theme, setTheme } = useTheme()
   const { t, locale, outputSetting, setOutputSetting } = useI18n()
   const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" })
-  const { data: usage, dataUpdatedAt: usageUpdatedAt } = useUsage()
+  const { data: usage, dataUpdatedAt: usageUpdatedAt, error: usageError } = useUsage()
   const [conn, setConn] = useState<Conn>({ status: "idle" })
   const navigate = useNavigate()
 
@@ -168,6 +168,10 @@ export function SettingsPage() {
                 {t("settings.limitsNote", { ...LLM_LIMITS })}
               </p>
             </div>
+          ) : usageError ? (
+            <p role="alert" className="text-[13px] text-destructive" data-testid="usage-error">
+              {t("common.errorWith", { error: usageError.message })}
+            </p>
           ) : (
             <p className="text-[13px] text-muted-foreground">{t("common.loading")}</p>
           )}
