@@ -33,6 +33,8 @@ export interface UserDb {
   getProject(id: string): Promise<ProjectRow | null>
   /** Storage paths of these assets, only those that belong to the project. */
   assetPaths(projectId: string, assetIds: string[]): Promise<string[]>
+  /** Titles of the project's requirements (for tasks that must not repeat them). */
+  requirementTitles(projectId: string): Promise<string[]>
   downloadImage(path: string): Promise<{ mimeType: string; bytes: Uint8Array }>
   /** Calls recorded since `sinceIso`. */
   countCalls(sinceIso: string): Promise<number>
@@ -266,8 +268,12 @@ async function run(
   if (images.length > MAX_IMAGES) {
     throw new LlmFailure("bad_request", `At most ${MAX_IMAGES} images.`)
   }
+  const task = tasks[name]
+  const requirements = task.usesRequirements && project
+    ? await db.requirementTitles(project.id)
+    : []
   // deno-lint-ignore no-explicit-any
-  const built = (tasks[name] as any).build({ input, project, outputLanguage, images })
+  const built = (task as any).build({ input, project, outputLanguage, images, requirements })
   const parts: Part[] = [...built.parts]
   for (const path of built.imagePaths as string[]) {
     const img = await db.downloadImage(path)

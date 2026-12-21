@@ -55,6 +55,43 @@ export const bugReportOutputSchema = bugReportDraftSchema.refine(
   { message: "expected and actual must differ", path: ["actual"] },
 )
 
+// ---- requirements.suggest (SPEC 5.0a) ------------------------------------------
+
+/** Suggestions per call (owner's choice in the Stage 2 plan). */
+export const SUGGESTIONS_PER_CALL = 3
+
+export const requirementSuggestInputSchema = z
+  .object({
+    /** Optional focus from the user ("checkout only", "admin role"...). */
+    hint: z.string().trim().max(1000).default(""),
+    assetIds: z.array(z.uuid()).max(MAX_IMAGES).default([]),
+    /** Titles already shown in this session (kept or dropped): not to be proposed again. */
+    exclude: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+    /** "Rewrite": one new version of this suggestion, following the user's details. */
+    rewrite: z
+      .object({
+        title: z.string().trim().min(1).max(200),
+        body: z.string().max(4000),
+        details: z.string().trim().max(2000),
+      })
+      .strict()
+      .nullable()
+      .default(null),
+  })
+  .strict()
+export type RequirementSuggestInput = z.input<typeof requirementSuggestInputSchema>
+
+export const requirementSuggestionSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  /** User story and acceptance criteria, plain text. */
+  body: z.string().trim().min(1).max(3000),
+})
+export type RequirementSuggestion = z.infer<typeof requirementSuggestionSchema>
+
+export const requirementSuggestOutputSchema = z.object({
+  suggestions: z.array(requirementSuggestionSchema).min(1).max(SUGGESTIONS_PER_CALL),
+})
+
 // ---- registry ---------------------------------------------------------------
 
 export const taskContracts = {
@@ -62,6 +99,11 @@ export const taskContracts = {
   "bug_report.polish": {
     input: bugReportPolishInputSchema,
     output: bugReportOutputSchema,
+    needsProject: true,
+  },
+  "requirements.suggest": {
+    input: requirementSuggestInputSchema,
+    output: requirementSuggestOutputSchema,
     needsProject: true,
   },
 } as const

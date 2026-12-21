@@ -11,6 +11,8 @@ export interface BuildContext<T extends TaskName> {
   outputLanguage: OutputLanguage
   /** Storage paths of images the request may send (already checked against the project). */
   images: string[]
+  /** Existing requirement titles, loaded only for tasks with usesRequirements. */
+  requirements: string[]
 }
 
 export interface BuiltPrompt {
@@ -22,5 +24,7 @@ export interface BuiltPrompt {
 
 export interface TaskDefinition<T extends TaskName> {
   name: T
+  /** Load the project's requirement titles through RLS before building the prompt. */
+  usesRequirements?: boolean
   build: (ctx: BuildContext<T>) => BuiltPrompt
 }

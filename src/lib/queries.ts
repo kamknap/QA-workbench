@@ -140,6 +140,14 @@ export function useSaveRequirement(pid: string) {
   })
 }
 
+export function useAddRequirement(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { title: string; body: string }) => api.addRequirement(pid, v.title, v.body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.requirements(pid) }),
+  })
+}
+
 export function useDeleteRequirement(pid: string) {
   const qc = useQueryClient()
   return useMutation({

@@ -239,7 +239,7 @@ Checked on 2026-12-20; re-check before relying on them.
 - [x] Accepted by the owner on 2026-12-21 after the production test (PRs #5–#9).
 
 ### Stage 2 — Bug tracker, requirement suggestions, scenarios, coverage, exports
-- [ ] Bug tracker (5.1a) and requirement suggestions (5.0a) first (owner, 2026-12-21).
+- [x] Bug tracker (5.1a) and requirement suggestions (5.0a) first (owner, 2026-12-21).
 - [ ] `test_cases`, `requirement_test_links`; modules 5.2 (incl. manual entry), 5.3, 5.3a, 5.4.
 
 ### Stage 3 — Requirement Reviewer
@@ -293,3 +293,4 @@ Checked on 2026-12-20; re-check before relying on them.
 - 2026-12-21 · Model call timeout 25 s (reported as 504 and handled like 503), one retry per model when a fallback is set, and a 5-minute per-isolate breaker that starts with the fallback after the main model failed. Each model call is logged with its duration (`llm call model=… ms=…`) in the function logs. · Production pings took 56–99 s while the main model was overloaded; the cause is to be confirmed from these logs.
 - 2026-12-21 · Stage 1 accepted; the bug tracker (5.1a) and AI requirement suggestions (5.0a) are added at the start of Stage 2. · Owner's choice after testing Stage 1 on production.
 - 2026-12-21 · Bug tracker (5.1a): enum `bug_status` (new, in_progress, ready_for_retest, closed, reopened, rejected) with free transitions; `bug_reports.key` (`BUG-n`, unique per project, computed in code like requirement keys, one retry on a unique violation); history in `bug_status_changes`, written only by an `AFTER INSERT OR UPDATE OF status` trigger (clients may read, insert is allowed by RLS but never needed). Existing reports were backfilled with keys and a "created as New" history row. "Open in Bug Report" passes the report through router navigation state, not the URL. · Owner's answers to the Stage 2 plan: full history, Jira-like statuses.
+- 2026-12-21 · Requirement suggestions (5.0a): task `requirements.suggest` returns 3 suggestions per call (1 for a rewrite); the function loads the existing requirement titles through RLS and the client sends the titles shown in this session as `exclude`; all of them, the hint and the details are wrapped as `<input>` data. The client still drops duplicates in code (case and punctuation ignored) and fetches the next batch when the last queued suggestion is shown. Added suggestions get the next free `REQ-n` with one retry on a key race; the title and body can be edited before adding. The screenshot picker is shared with Bug Report. · Owner's answers to the Stage 2 plan: 3 per call, screenshots optional.

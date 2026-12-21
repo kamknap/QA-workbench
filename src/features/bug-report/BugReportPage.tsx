@@ -1,4 +1,4 @@
-import { Bug, Check, PenLine } from "lucide-react"
+import { Bug, PenLine } from "lucide-react"
 import { useState } from "react"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
@@ -8,6 +8,7 @@ import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
+import { ScreenshotPicker } from "@/components/ScreenshotPicker"
 import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
 import { useGenerate } from "@/components/useGenerate"
 import { Button } from "@/components/ui/button"
@@ -24,7 +25,6 @@ import { bugReportToJiraMarkdown } from "@/lib/format/bug-report"
 import { callLlm } from "@/lib/llm"
 import { useAssets, useSaveBugReport } from "@/lib/queries"
 import type { BugReport, BugReportDraft } from "@/lib/schemas"
-import { cn } from "@/lib/utils"
 import { BugReportEditor } from "./BugReportEditor"
 import { BugReportHistory } from "./BugReportHistory"
 
@@ -223,57 +223,13 @@ export function BugReportPage() {
                   </div>
                 </div>
 
-                <fieldset className="grid gap-1.5">
-                  <legend className="mb-1.5 text-sm font-medium">
-                    {t("br.screenshots")}{" "}
-                    <span className="font-normal text-muted-foreground">({selected.length}/5)</span>
-                  </legend>
-                  {assets.length === 0 ? (
-                    <p className="text-[13px] text-muted-foreground">{t("br.noScreenshots")}</p>
-                  ) : (
-                    <ul className="grid grid-cols-4 gap-2">
-                      {assets.map((a) => {
-                        const on = selected.includes(a.id)
-                        return (
-                          <li key={a.id}>
-                            <button
-                              type="button"
-                              aria-pressed={on}
-                              aria-label={a.caption}
-                              title={a.caption}
-                              onClick={() =>
-                                setSelected((s) =>
-                                  on
-                                    ? s.filter((x) => x !== a.id)
-                                    : s.length < 5
-                                      ? [...s, a.id]
-                                      : s,
-                                )
-                              }
-                              className={cn(
-                                "relative block w-full overflow-hidden rounded-md border-2 transition",
-                                on
-                                  ? "border-primary"
-                                  : "border-transparent opacity-70 hover:opacity-100",
-                              )}
-                            >
-                              <img
-                                src={a.url}
-                                alt=""
-                                className="aspect-[16/10] w-full object-cover"
-                              />
-                              {on && (
-                                <span className="absolute top-1 right-1 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                                  <Check className="size-3" aria-hidden />
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                  )}
-                </fieldset>
+                <ScreenshotPicker
+                  assets={assets}
+                  selected={selected}
+                  onChange={setSelected}
+                  label={t("br.screenshots")}
+                  emptyText={t("br.noScreenshots")}
+                />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <span className="text-[11px] text-muted-foreground">

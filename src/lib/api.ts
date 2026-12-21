@@ -21,7 +21,7 @@ import {
   type ProjectAsset,
   type Requirement,
 } from "@/lib/schemas"
-import { nextBugKey } from "@/lib/requirement-key"
+import { nextBugKey, nextRequirementKey } from "@/lib/requirement-key"
 import { currentUserId, supabase } from "@/lib/supabase"
 
 type Tables = Database["public"]["Tables"]
@@ -253,6 +253,22 @@ export const api = {
     // 23505 = unique_violation on (project_id, lower(key))
     if (res.error?.code === "23505") throw new KeyTakenError(values.key)
     return requirementFromRow(check(res))
+  },
+
+  /** Adds a requirement under the next free REQ-n (suggestions, SPEC 5.0a); retries once on a key race. */
+  addRequirement: async (projectId: string, title: string, body: string): Promise<Requirement> => {
+    for (let attempt = 0; ; attempt++) {
+      const keys = check(
+        await supabase.from("requirements").select("key").eq("project_id", projectId),
+      ).map((r) => r.key)
+      const res = await supabase
+        .from("requirements")
+        .insert({ project_id: projectId, key: nextRequirementKey(keys), title, body })
+        .select()
+        .single()
+      if (res.error?.code === "23505" && attempt === 0) continue
+      return requirementFromRow(check(res))
+    }
   },
 
   deleteRequirement: async (id: string): Promise<void> => {
