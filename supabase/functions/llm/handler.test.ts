@@ -32,6 +32,8 @@ function fake(opts: {
   email?: string
   authed?: boolean
   requirements?: string[]
+  /** Requirements by id, as the project holds them. */
+  saved?: Record<string, { key: string; title: string; body: string }>
 } = {}): Fake {
   const usage: Fake["usage"] = []
   const calls: GenerateRequest[] = []
@@ -49,6 +51,8 @@ function fake(opts: {
     getProject: () => Promise.resolve(opts.projectRow === undefined ? project() : opts.projectRow),
     assetPaths: (_p, ids) => Promise.resolve(ids.map((id) => `u/${PROJECT_ID}/${id}.png`)),
     requirementTitles: () => Promise.resolve(opts.requirements ?? []),
+    requirementsByIds: (_p, ids) =>
+      Promise.resolve(ids.flatMap((id) => (opts.saved?.[id] ? [opts.saved[id]] : []))),
     downloadImage: () =>
       Promise.resolve({ mimeType: "image/png", bytes: new Uint8Array([1, 2, 3]) }),
     countCalls: (since) => {
@@ -417,5 +421,140 @@ Deno.test("requirements.suggest rejects unknown input fields", async () => {
   const f = fake()
   const res = await handle(suggest({ count: 10 }), f.deps)
   assertEquals(res.status, 400)
+  assertEquals(f.calls.length, 0)
+})
+
+const REQ_A = "33333333-3333-4333-8333-333333333333"
+const REQ_B = "44444444-4444-4444-8444-444444444444"
+const saved = {
+  [REQ_A]: { key: "REQ-2", title: "Cart quantity", body: "Quantity is 1 to 10." },
+  [REQ_B]: { key: "REQ-10", title: "Empty cart", body: "No checkout with an empty cart." },
+}
+const scenarios = (input: Record<string, unknown> = {}, outputLanguage = "en") =>
+  post({
+    task: "scenarios.generate",
+    projectId: PROJECT_ID,
+    outputLanguage,
+    input: {
+      requirementIds: [REQ_A, REQ_B],
+      techniques: ["boundary_value_analysis", "equivalence_partitioning"],
+      depth: "standard",
+      ...input,
+    },
+  })
+const promptText = (r: GenerateRequest) =>
+  r.parts.map((p) => ("text" in p ? p.text : "")).join("\n")
+
+/** A provider that answers with these cases (filled with valid defaults). */
+const answering = (...answers: Array<Array<Record<string, unknown>>>): LLMProvider => {
+  let i = 0
+  return {
+    model: "fake",
+    mock: false,
+    generate: () => {
+      const cases = answers[Math.min(i++, answers.length - 1)].map((c) => ({
+        title: "Case",
+        preconditions: "",
+        steps: [{ action: "Do", data: "", expected: "Done" }],
+        type: "positive",
+        technique: "boundary_value_analysis",
+        priority: "medium",
+        tags: [],
+        requirementKeys: ["REQ-2"],
+        rationale: "Because.",
+        ...c,
+      }))
+      return Promise.resolve({ json: { cases }, usage: { inputTokens: 1, outputTokens: 1 } })
+    },
+  }
+}
+
+Deno.test("scenarios.generate loads the requirements and returns cases within the depth", async () => {
+  const f = fake({ saved })
+  const res = await handle(
+    scenarios({ fieldRules: [{ name: "Quantity", kind: "range", min: 1, max: 10 }] }),
+    f.deps,
+  )
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  assertEquals(body.data.cases.length, 6)
+  const text = promptText(f.calls[0])
+  // Sorted by key number, with their text.
+  assert(text.indexOf("REQ-2: Cart quantity") < text.indexOf("REQ-10: Empty cart"))
+  assert(text.includes("Boundary values: 0, 1, 10, 11"))
+  assert(text.includes("- 1–10 (valid): 6"))
+  assert(f.calls[0].system.includes("between 6 and 10"))
+  assert(f.calls[0].system.includes("Use only these techniques: boundary_value_analysis"))
+  for (const c of body.data.cases) {
+    assert(["REQ-2", "REQ-10"].includes(c.requirementKeys[0]))
+    assert(["boundary_value_analysis", "equivalence_partitioning"].includes(c.technique))
+  }
+  assertEquals(body.data.cases[0].steps[0].data, "0, 1, 10, 11")
+})
+
+Deno.test("scenarios.generate from a pasted story asks for no requirement keys", async () => {
+  const f = fake()
+  const res = await handle(
+    scenarios({ requirementIds: [], story: "As a customer I want a cart", depth: "smoke" }, "pl"),
+    f.deps,
+  )
+  const body = await res.json()
+  assertEquals(body.data.cases.length, 3)
+  assertEquals(body.data.cases[0].requirementKeys, [])
+  assert(promptText(f.calls[0]).includes('<input name="story">\nAs a customer I want a cart'))
+  assert(f.calls[0].system.includes("always an empty list"))
+})
+
+Deno.test("scenarios.generate rejects a requirement from another project", async () => {
+  const f = fake({ saved: { [REQ_A]: saved[REQ_A] } })
+  const res = await handle(scenarios(), f.deps)
+  assertEquals(res.status, 400)
+  assertEquals(f.calls.length, 0)
+})
+
+Deno.test("scenarios.generate needs a requirement or a story, and at most 5 requirements", async () => {
+  const f = fake({ saved })
+  assertEquals((await handle(scenarios({ requirementIds: [] }), f.deps)).status, 400)
+  const six = Array.from({ length: 6 }, (_, i) => `5555555${i}-5555-4555-8555-555555555555`)
+  assertEquals((await handle(scenarios({ requirementIds: six }), f.deps)).status, 400)
+  assertEquals((await handle(scenarios({ techniques: ["other"] }), f.deps)).status, 400)
+  assertEquals(f.calls.length, 0)
+})
+
+Deno.test("scenarios.generate retries when a case links a key that was not in the input", async () => {
+  const six = (over: Record<string, unknown>) => Array.from({ length: 6 }, () => over)
+  const f = fake({
+    saved,
+    provider: answering(six({ requirementKeys: ["REQ-99"] }), six({})),
+  })
+  const res = await handle(scenarios(), f.deps)
+  assertEquals(res.status, 200)
+  assertEquals(f.calls.length, 2)
+})
+
+Deno.test("scenarios.generate fails after too few cases twice, and trims too many", async () => {
+  const few = fake({ saved, provider: answering([{}, {}]) })
+  const res = await handle(scenarios(), few.deps)
+  assertEquals(res.status, 422)
+  assertEquals((await res.json()).error.code, "invalid_model_output")
+
+  const many = fake({ saved, provider: answering(Array.from({ length: 14 }, () => ({}))) })
+  const ok = await (await handle(scenarios(), many.deps)).json()
+  assertEquals(ok.data.cases.length, 10)
+})
+
+Deno.test("scenarios.generate rejects a technique that was not requested", async () => {
+  const f = fake({
+    saved,
+    provider: answering(Array.from({ length: 6 }, () => ({ technique: "decision_table" }))),
+  })
+  const res = await handle(scenarios(), f.deps)
+  assertEquals((await res.json()).error.code, "invalid_model_output")
+})
+
+Deno.test("scenarios.generate is refused for a confidential project", async () => {
+  const f = fake({ saved, projectRow: project({ is_confidential: true }) })
+  const res = await handle(scenarios(), f.deps)
+  assertEquals((await res.json()).error.code, "confidential_project")
   assertEquals(f.calls.length, 0)
 })

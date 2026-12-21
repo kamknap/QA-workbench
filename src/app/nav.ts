@@ -58,13 +58,10 @@ export const moduleNav: NavItem[] = [
     icon: ClipboardList,
     testId: "nav-requirements",
   },
-  // The Scenario generator stays a disabled prototype until Stage 2 part B2.
   {
     labelKey: "nav.scenarios",
     to: "/scenarios",
     icon: ListChecks,
-    stage: 2,
-    disabled: true,
     testId: "nav-scenarios",
   },
   {

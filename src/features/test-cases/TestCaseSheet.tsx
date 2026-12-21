@@ -45,14 +45,17 @@ import {
 
 /**
  * View and edit one test case. Used by the Test cases page and Coverage.
- * A case with an empty id is new ("Add test case"): saving creates it with the next TC-nnn.
+ * A case with an empty id is new ("Add test case"): saving creates it with the next TC-nnn,
+ * linked to the requirements named in its requirementKeys.
  */
 export function TestCaseSheet({
   testCase,
   onClose,
+  onCreated,
 }: {
   testCase: TestCase | null
   onClose: () => void
+  onCreated?: (tc: TestCase) => void
 }) {
   return (
     <Sheet open={!!testCase} onOpenChange={(o) => !o && onClose()}>
@@ -61,20 +64,32 @@ export function TestCaseSheet({
         className="w-full gap-0 p-0 sm:max-w-xl"
         data-testid="test-case-sheet"
       >
-        {testCase && <Editor key={testCase.id} initial={testCase} onClose={onClose} />}
+        {testCase && (
+          <Editor key={testCase.id} initial={testCase} onClose={onClose} onCreated={onCreated} />
+        )}
       </SheetContent>
     </Sheet>
   )
 }
 
-function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }) {
+function Editor({
+  initial,
+  onClose,
+  onCreated,
+}: {
+  initial: TestCase
+  onClose: () => void
+  onCreated?: (tc: TestCase) => void
+}) {
   const { data: requirements = [] } = useRequirements(initial.projectId)
   const { data: links = [] } = useLinks(initial.projectId)
   const { t } = useI18n()
   const { lang: out } = useOutputLanguage()
   const [tc, setTc] = useState(initial)
   const [reqIds, setReqIds] = useState(() =>
-    links.filter((l) => l.testCaseId === initial.id).map((l) => l.requirementId),
+    initial.id === ""
+      ? requirements.filter((r) => initial.requirementKeys.includes(r.key)).map((r) => r.id)
+      : links.filter((l) => l.testCaseId === initial.id).map((l) => l.requirementId),
   )
   const [tagsText, setTagsText] = useState(initial.tags.join(", "))
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -105,6 +120,7 @@ function Editor({ initial, onClose }: { initial: TestCase; onClose: () => void }
       create.mutate([toNewTestCase(next, reqIds)], {
         onSuccess: ([saved]) => {
           toast.success(t("req.added", { key: saved?.key ?? "" }))
+          if (saved) onCreated?.(saved)
           onClose()
         },
         onError,

@@ -1,0 +1,350 @@
+{
+  "en": {
+    "pool": [
+      {
+        "title": "Add a product to the cart with a valid quantity",
+        "preconditions": "The product page is open",
+        "steps": [
+          {
+            "action": "Set the quantity and click Add to cart",
+            "data": "2",
+            "expected": "The cart shows the product with quantity 2"
+          }
+        ],
+        "type": "positive",
+        "priority": "high",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Reject a quantity below the minimum",
+        "preconditions": "The product page is open",
+        "steps": [
+          {
+            "action": "Set the quantity and click Add to cart",
+            "data": "0",
+            "expected": "An error says the minimum quantity is 1 and the cart is unchanged"
+          }
+        ],
+        "type": "boundary",
+        "priority": "high",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Reject a quantity above the maximum",
+        "preconditions": "The product page is open",
+        "steps": [
+          {
+            "action": "Set the quantity and click Add to cart",
+            "data": "11",
+            "expected": "An error says the maximum quantity is 10 and the cart is unchanged"
+          }
+        ],
+        "type": "boundary",
+        "priority": "high",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Reject a non-numeric quantity",
+        "preconditions": "The product page is open",
+        "steps": [
+          {
+            "action": "Type letters into the quantity field and click Add to cart",
+            "data": "abc",
+            "expected": "The field shows a validation error and nothing is added"
+          }
+        ],
+        "type": "negative",
+        "priority": "medium",
+        "tags": [
+          "validation"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Update the quantity in the cart",
+        "preconditions": "The cart contains one product",
+        "steps": [
+          {
+            "action": "Change the quantity in the cart",
+            "data": "3",
+            "expected": "The line total and the cart total are recalculated"
+          }
+        ],
+        "type": "positive",
+        "priority": "medium",
+        "tags": [
+          "cart"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Remove a product from the cart",
+        "preconditions": "The cart contains one product",
+        "steps": [
+          {
+            "action": "Click Remove on the product line",
+            "data": "",
+            "expected": "The cart is empty and shows an empty state"
+          }
+        ],
+        "type": "positive",
+        "priority": "medium",
+        "tags": [
+          "cart"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Keep the cart after signing in again",
+        "preconditions": "A signed-in customer has products in the cart",
+        "steps": [
+          {
+            "action": "Sign out and sign in again",
+            "data": "",
+            "expected": "The cart contains the same products and quantities"
+          }
+        ],
+        "type": "positive",
+        "priority": "low",
+        "tags": [
+          "session"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Block checkout with an empty cart",
+        "preconditions": "The cart is empty",
+        "steps": [
+          {
+            "action": "Open the checkout",
+            "data": "",
+            "expected": "Checkout is not available and a message explains why"
+          }
+        ],
+        "type": "negative",
+        "priority": "medium",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Show an error when the product goes out of stock",
+        "preconditions": "The cart contains a product with stock 1 that another customer buys",
+        "steps": [
+          {
+            "action": "Proceed to checkout",
+            "data": "",
+            "expected": "The product is marked unavailable and the order cannot be placed"
+          }
+        ],
+        "type": "negative",
+        "priority": "high",
+        "tags": [
+          "stock"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      },
+      {
+        "title": "Accept the minimum quantity",
+        "preconditions": "The product page is open",
+        "steps": [
+          {
+            "action": "Set the quantity and click Add to cart",
+            "data": "1",
+            "expected": "The cart shows the product with quantity 1"
+          }
+        ],
+        "type": "boundary",
+        "priority": "medium",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Mock case: the technique is assigned by the mock provider."
+      }
+    ]
+  },
+  "pl": {
+    "pool": [
+      {
+        "title": "Dodanie produktu do koszyka z poprawną ilością",
+        "preconditions": "Strona produktu jest otwarta",
+        "steps": [
+          {
+            "action": "Ustaw ilość i kliknij Dodaj do koszyka",
+            "data": "2",
+            "expected": "Koszyk zawiera produkt z ilością 2"
+          }
+        ],
+        "type": "positive",
+        "priority": "high",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Odrzucenie ilości poniżej minimum",
+        "preconditions": "Strona produktu jest otwarta",
+        "steps": [
+          {
+            "action": "Ustaw ilość i kliknij Dodaj do koszyka",
+            "data": "0",
+            "expected": "Komunikat informuje, że minimalna ilość to 1, koszyk bez zmian"
+          }
+        ],
+        "type": "boundary",
+        "priority": "high",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Odrzucenie ilości powyżej maksimum",
+        "preconditions": "Strona produktu jest otwarta",
+        "steps": [
+          {
+            "action": "Ustaw ilość i kliknij Dodaj do koszyka",
+            "data": "11",
+            "expected": "Komunikat informuje, że maksymalna ilość to 10, koszyk bez zmian"
+          }
+        ],
+        "type": "boundary",
+        "priority": "high",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Odrzucenie ilości, która nie jest liczbą",
+        "preconditions": "Strona produktu jest otwarta",
+        "steps": [
+          {
+            "action": "Wpisz litery w pole ilości i kliknij Dodaj do koszyka",
+            "data": "abc",
+            "expected": "Pole pokazuje błąd walidacji i nic nie zostaje dodane"
+          }
+        ],
+        "type": "negative",
+        "priority": "medium",
+        "tags": [
+          "walidacja"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Zmiana ilości w koszyku",
+        "preconditions": "Koszyk zawiera jeden produkt",
+        "steps": [
+          {
+            "action": "Zmień ilość w koszyku",
+            "data": "3",
+            "expected": "Suma pozycji i suma koszyka zostają przeliczone"
+          }
+        ],
+        "type": "positive",
+        "priority": "medium",
+        "tags": [
+          "koszyk"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Usunięcie produktu z koszyka",
+        "preconditions": "Koszyk zawiera jeden produkt",
+        "steps": [
+          {
+            "action": "Kliknij Usuń przy pozycji",
+            "data": "",
+            "expected": "Koszyk jest pusty i pokazuje pusty stan"
+          }
+        ],
+        "type": "positive",
+        "priority": "medium",
+        "tags": [
+          "koszyk"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Zachowanie koszyka po ponownym zalogowaniu",
+        "preconditions": "Zalogowany klient ma produkty w koszyku",
+        "steps": [
+          {
+            "action": "Wyloguj się i zaloguj ponownie",
+            "data": "",
+            "expected": "Koszyk zawiera te same produkty i ilości"
+          }
+        ],
+        "type": "positive",
+        "priority": "low",
+        "tags": [
+          "sesja"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Blokada zamówienia z pustym koszykiem",
+        "preconditions": "Koszyk jest pusty",
+        "steps": [
+          {
+            "action": "Otwórz zamówienie",
+            "data": "",
+            "expected": "Zamówienie jest niedostępne, a komunikat wyjaśnia dlaczego"
+          }
+        ],
+        "type": "negative",
+        "priority": "medium",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Błąd, gdy produkt przestaje być dostępny",
+        "preconditions": "Koszyk zawiera produkt o stanie 1, który kupuje inny klient",
+        "steps": [
+          {
+            "action": "Przejdź do zamówienia",
+            "data": "",
+            "expected": "Produkt jest oznaczony jako niedostępny i nie można złożyć zamówienia"
+          }
+        ],
+        "type": "negative",
+        "priority": "high",
+        "tags": [
+          "magazyn"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      },
+      {
+        "title": "Akceptacja minimalnej ilości",
+        "preconditions": "Strona produktu jest otwarta",
+        "steps": [
+          {
+            "action": "Ustaw ilość i kliknij Dodaj do koszyka",
+            "data": "1",
+            "expected": "Koszyk zawiera produkt z ilością 1"
+          }
+        ],
+        "type": "boundary",
+        "priority": "medium",
+        "tags": [
+          "checkout"
+        ],
+        "rationale": "Przypadek z trybu mock: technikę przypisuje dostawca mock."
+      }
+    ]
+  }
+}

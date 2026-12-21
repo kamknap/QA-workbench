@@ -13,6 +13,14 @@ export interface BuildContext<T extends TaskName> {
   images: string[]
   /** Existing requirement titles, loaded only for tasks with usesRequirements. */
   requirements: string[]
+  /** Requirements the input names by id (selectedRequirementIds), loaded through RLS. */
+  selected: SelectedRequirement[]
+}
+
+export interface SelectedRequirement {
+  key: string
+  title: string
+  body: string
 }
 
 export interface BuiltPrompt {
@@ -26,5 +34,19 @@ export interface TaskDefinition<T extends TaskName> {
   name: T
   /** Load the project's requirement titles through RLS before building the prompt. */
   usesRequirements?: boolean
+  /** Requirement ids in the input to load; a missing one rejects the request. */
+  selectedRequirementIds?: (input: BuildContext<T>["input"]) => string[]
   build: (ctx: BuildContext<T>) => BuiltPrompt
+  /**
+   * Checks code can make after the schema passed (counts, keys from the input).
+   * Returns the output to send, possibly trimmed, or an error message: the
+   * answer then counts as invalid and is retried once.
+   */
+  check?: (
+    ctx: BuildContext<T>,
+    output: z.output<(typeof taskContracts)[T]["output"]>,
+  ) => { ok: true; output: z.output<(typeof taskContracts)[T]["output"]> } | {
+    ok: false
+    error: string
+  }
 }

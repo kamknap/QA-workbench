@@ -35,6 +35,11 @@ export interface UserDb {
   assetPaths(projectId: string, assetIds: string[]): Promise<string[]>
   /** Titles of the project's requirements (for tasks that must not repeat them). */
   requirementTitles(projectId: string): Promise<string[]>
+  /** Key, title and body of these requirements, only those in the project. */
+  requirementsByIds(
+    projectId: string,
+    ids: string[],
+  ): Promise<{ key: string; title: string; body: string }[]>
   downloadImage(path: string): Promise<{ mimeType: string; bytes: Uint8Array }>
   /** Calls recorded since `sinceIso`. */
   countCalls(sinceIso: string): Promise<number>
@@ -272,8 +277,17 @@ async function run(
   const requirements = task.usesRequirements && project
     ? await db.requirementTitles(project.id)
     : []
+  const wanted: string[] = project
+    // deno-lint-ignore no-explicit-any
+    ? [...new Set<string>((task as any).selectedRequirementIds?.(input) ?? [])]
+    : []
+  const selected = wanted.length > 0 ? await db.requirementsByIds(project!.id, wanted) : []
+  if (selected.length !== wanted.length) {
+    throw new LlmFailure("bad_request", "A requirement was not found in this project.")
+  }
+  const ctx = { input, project, outputLanguage, images, requirements, selected }
   // deno-lint-ignore no-explicit-any
-  const built = (task as any).build({ input, project, outputLanguage, images, requirements })
+  const built = (task as any).build(ctx)
   const parts: Part[] = [...built.parts]
   for (const path of built.imagePaths as string[]) {
     const img = await db.downloadImage(path)
@@ -337,7 +351,10 @@ async function run(
     inputTokens += result.usage.inputTokens
     outputTokens += result.usage.outputTokens
     const parsed = contract.output.safeParse(result.json)
-    if (parsed.success) data = parsed.data
+    if (!parsed.success) continue
+    // deno-lint-ignore no-explicit-any
+    const checked = (task as any).check?.(ctx, parsed.data) ?? { ok: true, output: parsed.data }
+    if (checked.ok) data = checked.output
   }
   if (data === undefined) {
     throw new LlmFailure(
