@@ -55,7 +55,7 @@ def test_generate_with_screenshot_save_reopen_and_update(page: Page, project: di
     page.get_by_role("button", name="Generate").click()
     expect(page.get_by_label("Title")).to_have_value(TITLE_EN)
     page.get_by_test_id("save-bug-report").click()
-    expect(page.get_by_text("Bug report saved")).to_be_visible()
+    expect(page.get_by_text("Saved as BUG-1")).to_be_visible()
     expect(history(page)).to_have_count(1)
 
     rows = user.select("bug_reports", f"project_id=eq.{project['id']}")
@@ -66,7 +66,7 @@ def test_generate_with_screenshot_save_reopen_and_update(page: Page, project: di
 
     # Reopen after a reload and edit: Save updates the same row.
     page.reload()
-    history(page).first.get_by_role("button", name=TITLE_EN + " Major High").click()
+    history(page).first.get_by_role("button", name=TITLE_EN + " New Major High").click()
     page.get_by_label("Title").fill("Discount disappears after quantity change")
     page.get_by_test_id("save-bug-report").click()
     expect(history(page)).to_have_count(1)
@@ -93,7 +93,7 @@ def test_manual_entry_without_ai(page: Page, project: dict, user) -> None:
 def test_duplicate_and_delete_from_history(page: Page, project: dict, user) -> None:
     user.insert(
         "bug_reports",
-        {"project_id": project["id"], "title": "Login button misaligned", "steps": ["Open login"], "severity": "trivial"},
+        {"project_id": project["id"], "key": "BUG-1", "title": "Login button misaligned", "steps": ["Open login"], "severity": "trivial"},
     )
     page.goto("/bug-report")
     item = history(page).first

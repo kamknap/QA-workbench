@@ -6,6 +6,7 @@ import {
   FolderKanban,
   Grid3x3,
   ListChecks,
+  ListTodo,
   type LucideIcon,
   Database,
   Settings,
@@ -18,6 +19,7 @@ import {
 export type NavLabelKey =
   | "nav.project"
   | "nav.bugReport"
+  | "nav.bugs"
   | "nav.requirements"
   | "nav.scenarios"
   | "nav.testCases"
@@ -49,6 +51,7 @@ export const projectNavItem = (projectId: string | undefined): NavItem => ({
 
 export const moduleNav: NavItem[] = [
   { labelKey: "nav.bugReport", to: "/bug-report", icon: Bug, testId: "nav-bug-report" },
+  { labelKey: "nav.bugs", to: "/bugs", icon: ListTodo, testId: "nav-bugs" },
   {
     labelKey: "nav.requirements",
     to: "/requirements",

@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, type SaveBugReport } from "@/lib/api"
 import { api as prototypeApi } from "@/lib/prototype-api"
 import type {
+  BugReport,
+  BugStatus,
   Project,
   ProjectAsset,
   Requirement,
@@ -13,6 +15,7 @@ export const qk = {
   projects: ["projects"] as const,
   assets: (pid: string) => ["assets", pid] as const,
   bugReports: (pid: string) => ["bug-reports", pid] as const,
+  bugHistory: (bugId: string) => ["bug-history", bugId] as const,
   requirements: (pid: string) => ["requirements", pid] as const,
   testCases: (pid: string) => ["test-cases", pid] as const,
   links: ["links"] as const,
@@ -100,6 +103,27 @@ export function useDeleteBugReport(pid: string) {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.bugReports(pid) }),
   })
 }
+
+export function useSetBugStatus(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { id: string; status: BugStatus }) => api.setBugStatus(v.id, v.status),
+    onSuccess: (bug) => {
+      qc.setQueryData<BugReport[]>(qk.bugReports(pid), (list) =>
+        list?.map((b) => (b.id === bug.id ? bug : b)),
+      )
+      void qc.invalidateQueries({ queryKey: qk.bugReports(pid) })
+      void qc.invalidateQueries({ queryKey: qk.bugHistory(bug.id) })
+    },
+  })
+}
+
+export const useBugStatusHistory = (bugId: string | null) =>
+  useQuery({
+    queryKey: qk.bugHistory(bugId ?? ""),
+    queryFn: () => api.bugStatusHistory(bugId!),
+    enabled: !!bugId,
+  })
 
 export const useRequirements = (pid: string) =>
   useQuery({

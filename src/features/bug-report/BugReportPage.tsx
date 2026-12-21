@@ -1,5 +1,6 @@
 import { Bug, Check, PenLine } from "lucide-react"
 import { useState } from "react"
+import { useLocation } from "react-router"
 import { toast } from "sonner"
 import { useActiveProject } from "@/app/providers/active-project"
 import { NoProjectState } from "@/components/NoProjectState"
@@ -72,6 +73,33 @@ export function BugReportPage() {
   const save = useSaveBugReport(project?.id ?? "")
   const { data: assets = [] } = useAssets(project?.id ?? "")
 
+  const openFromHistory = (r: BugReport, copy = false) => {
+    setNotes(r.rawNotes)
+    setSelected(r.assetIds.filter((id) => assets.some((a) => a.id === id)))
+    setOrigin({ savedId: copy ? null : r.id, generated: r.generated })
+    const d: BugReportDraft = {
+      title: r.title,
+      steps: r.steps.length ? r.steps : [""],
+      expected: r.expected,
+      actual: r.actual,
+      environment: r.environment,
+      severity: r.severity,
+      priority: r.priority,
+      notesForReporter: r.notesForReporter,
+    }
+    gen.set(copy ? { ...d, title: `${d.title} ${t("br.copySuffix")}`.slice(0, 120) } : d)
+  }
+  // "Open in Bug Report" from the tracker passes the bug in the navigation state.
+  // It is loaded once per navigation, during render (no effect needed).
+  const location = useLocation()
+  const incoming = (location.state as { openBug?: BugReport } | null)?.openBug
+  const { isSuccess: assetsLoaded } = useAssets(project?.id ?? "")
+  const [handled, setHandled] = useState<string | null>(null)
+  if (incoming && assetsLoaded && handled !== location.key) {
+    setHandled(location.key)
+    openFromHistory(incoming)
+  }
+
   if (!project) return isLoading ? null : <NoProjectState />
 
   const draft = gen.state.status === "success" ? gen.state.data : null
@@ -98,7 +126,7 @@ export function BugReportPage() {
       {
         onSuccess: (saved) => {
           setOrigin((o) => ({ ...o, savedId: saved.id }))
-          toast.success(t("br.saved"))
+          toast.success(t("br.savedKey", { key: saved.key }))
         },
         onError: (e) => toast.error(t("common.errorWith", { error: e.message })),
       },
@@ -125,23 +153,6 @@ export function BugReportPage() {
       priority: "medium",
       notesForReporter: [],
     })
-  }
-
-  const openFromHistory = (r: BugReport, copy = false) => {
-    setNotes(r.rawNotes)
-    setSelected(r.assetIds.filter((id) => assets.some((a) => a.id === id)))
-    setOrigin({ savedId: copy ? null : r.id, generated: r.generated })
-    const d: BugReportDraft = {
-      title: r.title,
-      steps: r.steps.length ? r.steps : [""],
-      expected: r.expected,
-      actual: r.actual,
-      environment: r.environment,
-      severity: r.severity,
-      priority: r.priority,
-      notesForReporter: r.notesForReporter,
-    }
-    gen.set(copy ? { ...d, title: `${d.title} ${t("br.copySuffix")}`.slice(0, 120) } : d)
   }
 
   return (

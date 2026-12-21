@@ -1,5 +1,5 @@
 import { useI18n } from "@/app/providers/language"
-import type { Priority, Severity, TestStatus, TestType } from "@/lib/schemas"
+import type { BugStatus, Priority, Severity, TestStatus, TestType } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 
 const sevClass: Record<Severity, string> = {
@@ -60,6 +60,24 @@ export function StatusBadge({ value }: { value: TestStatus }) {
       )}
     >
       {t(`status.${value}`)}
+    </span>
+  )
+}
+
+const bugStatusClass: Record<BugStatus, string> = {
+  new: "border-foreground/25 bg-muted text-foreground",
+  in_progress: "border-primary/35 bg-primary/10 text-primary",
+  ready_for_retest: "border-warn/45 bg-warn/15 text-foreground",
+  closed: "border-ok/35 bg-ok/10 text-ok",
+  reopened: "border-sev-critical/35 bg-sev-critical/10 text-sev-critical",
+  rejected: "border-border text-muted-foreground line-through decoration-1",
+}
+
+export function BugStatusBadge({ value }: { value: BugStatus }) {
+  const { t } = useI18n()
+  return (
+    <span className={cn(chip, "normal-case", bugStatusClass[value])} data-testid="bug-status">
+      {t(`bugStatus.${value}`)}
     </span>
   )
 }

@@ -10,3 +10,4 @@ export function nextKey(existing: string[], prefix: string, pad = 0): string {
 
 export const nextRequirementKey = (existing: string[]) => nextKey(existing, "REQ")
 export const nextTestCaseKey = (existing: string[]) => nextKey(existing, "TC", 3)
+export const nextBugKey = (existing: string[]) => nextKey(existing, "BUG")

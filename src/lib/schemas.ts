@@ -44,6 +44,18 @@ export {
 } from "@shared/tasks.ts"
 import { prioritySchema, severitySchema } from "@shared/tasks.ts"
 
+/** Bug tracker statuses (SPEC 5.1a); any status may follow any other. */
+export const BUG_STATUSES = [
+  "new",
+  "in_progress",
+  "ready_for_retest",
+  "closed",
+  "reopened",
+  "rejected",
+] as const
+export const bugStatusSchema = z.enum(BUG_STATUSES)
+export type BugStatus = z.infer<typeof bugStatusSchema>
+
 /**
  * A saved report. Looser than the model output: manual entries may leave fields
  * empty (SPEC 4.4), only the title is required.
@@ -62,9 +74,23 @@ export const bugReportSchema = z.object({
   notesForReporter: z.array(z.string()),
   assetIds: z.array(z.string()).default([]),
   generated: z.boolean().default(false),
+  /** BUG-n, unique per project, assigned in code on first save (SPEC 5.1a). */
+  key: z.string(),
+  status: bugStatusSchema,
+  statusChangedAt: z.string(),
   createdAt: z.string(),
+  updatedAt: z.string(),
 })
 export type BugReport = z.infer<typeof bugReportSchema>
+
+export const bugStatusChangeSchema = z.object({
+  id: z.string(),
+  bugId: z.string(),
+  fromStatus: bugStatusSchema.nullable(),
+  toStatus: bugStatusSchema,
+  createdAt: z.string(),
+})
+export type BugStatusChange = z.infer<typeof bugStatusChangeSchema>
 
 export const requirementSchema = z.object({
   id: z.string(),
