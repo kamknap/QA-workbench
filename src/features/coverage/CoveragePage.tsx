@@ -62,21 +62,21 @@ export function CoveragePage() {
           options={testStatusSchema.options.map((v) => ({ value: v, label: t(`status.${v}`) }))}
           onChange={(v) => setFilter((f) => ({ ...f, status: v as typeof f.status }))}
         />
-        <dl className="ml-auto flex gap-4 text-[13px]" data-testid="coverage-summary">
+        <dl className="ml-auto flex gap-4 text-sm" data-testid="coverage-summary">
           <div>
-            <dt className="text-[12px] text-muted-foreground">{t("cov.covered")}</dt>
+            <dt className="text-[13px] text-muted-foreground">{t("cov.covered")}</dt>
             <dd className="font-mono font-medium">
               {rows.length - uncovered}/{rows.length}
             </dd>
           </div>
           <div>
-            <dt className="text-[12px] text-muted-foreground">{t("cov.uncovered")}</dt>
+            <dt className="text-[13px] text-muted-foreground">{t("cov.uncovered")}</dt>
             <dd className={cn("font-mono font-medium", uncovered > 0 && "text-sev-critical")}>
               {uncovered}
             </dd>
           </div>
           <div>
-            <dt className="text-[12px] text-muted-foreground">{t("cov.testCases")}</dt>
+            <dt className="text-[13px] text-muted-foreground">{t("cov.testCases")}</dt>
             <dd className="font-mono font-medium">{visible.length}</dd>
           </div>
         </dl>
@@ -85,14 +85,14 @@ export function CoveragePage() {
       {requirements.length === 0 ? (
         <EmptyState title={t("cov.noReqTitle")}>{t("cov.noReqBody")}</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card" data-testid="coverage-matrix">
-          <table className="w-full border-collapse text-[13px]">
+        <div className="overflow-x-auto" data-testid="coverage-matrix">
+          <table className="w-full border-collapse text-sm">
             <caption className="sr-only">{t("cov.caption")}</caption>
             <thead>
               <tr className="border-b">
                 <th
                   scope="col"
-                  className="sticky left-0 z-10 min-w-52 bg-card px-3 py-2 text-left font-medium"
+                  className="sticky left-0 z-10 min-w-52 bg-background px-3 py-2 text-left font-medium"
                 >
                   {t("cov.requirement")}
                 </th>
@@ -107,13 +107,13 @@ export function CoveragePage() {
                           type="button"
                           onClick={() => setOpenId(tc.id)}
                           aria-label={t("cov.open", { key: tc.key, title: tc.title })}
-                          className="grid justify-items-center gap-0.5 rounded px-1 py-0.5 hover:bg-muted"
+                          className="mx-auto grid justify-items-center gap-0.5 rounded-lg px-1 py-0.5 hover:bg-muted"
                           data-testid={`open-${tc.key}`}
                         >
-                          <span className="font-mono text-[11px] font-medium">
+                          <span className="font-mono text-[12px] font-medium">
                             {tc.key.replace("TC-", "")}
                           </span>
-                          <span className="font-mono text-[10px] text-muted-foreground">
+                          <span className="font-mono text-[11px] text-muted-foreground">
                             {TECHNIQUE_SHORT[tc.technique]}
                           </span>
                         </button>
@@ -137,16 +137,17 @@ export function CoveragePage() {
                   <th
                     scope="row"
                     className={cn(
-                      "sticky left-0 z-10 bg-card px-3 py-2 text-left font-normal",
-                      count === 0 && "bg-[color-mix(in_oklch,var(--card),var(--sev-critical)_6%)]",
+                      "sticky left-0 z-10 bg-background px-3 py-2 text-left font-normal",
+                      count === 0 &&
+                        "bg-[color-mix(in_oklch,var(--background),var(--sev-critical)_6%)]",
                     )}
                   >
-                    <span className="mr-1.5 font-mono text-[11px] font-medium text-muted-foreground">
+                    <span className="mr-1.5 font-mono text-[12px] font-medium text-muted-foreground">
                       {r.key}
                     </span>
                     <span>{r.title}</span>
                     {count === 0 && (
-                      <span className="ml-2 rounded border border-sev-critical/40 px-1 py-px text-[10px] font-medium text-sev-critical">
+                      <span className="ml-2 rounded-full bg-sev-critical/12 px-2 py-0.5 text-[11px] font-medium text-sev-critical">
                         {t("cov.uncoveredBadge")}
                       </span>
                     )}
@@ -169,14 +170,14 @@ export function CoveragePage() {
                               linked: !linked,
                             })
                           }
-                          className="group inline-flex size-9 items-center justify-center hover:bg-muted"
+                          className="group inline-flex size-10 items-center justify-center hover:bg-muted"
                           data-testid={`cell-${r.key}-${tc.key}`}
                         >
                           {linked ? (
                             <CircleDot className="size-4 text-primary" aria-hidden />
                           ) : (
                             <Circle
-                              className="size-3 text-border group-hover:text-muted-foreground"
+                              className="size-3 text-control group-hover:text-muted-foreground"
                               aria-hidden
                             />
                           )}

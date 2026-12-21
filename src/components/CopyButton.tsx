@@ -13,7 +13,7 @@ export function CopyButton({
   const { t } = useI18n()
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="sm"
       onClick={async () => {
         try {

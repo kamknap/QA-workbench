@@ -73,24 +73,21 @@ export function RequirementList({
     <div className="grid gap-2" data-testid="requirement-list">
       {!isLoading && requirements.length === 0 ? (
         compact ? (
-          <p className="text-[13px] text-muted-foreground">{t("req.noneCompact")}</p>
+          <p className="text-sm text-muted-foreground">{t("req.noneCompact")}</p>
         ) : (
           <EmptyState icon={<ListChecks />} title={t("req.noneTitle")}>
             {t("req.noneBody")}
           </EmptyState>
         )
       ) : (
-        <ul className={cn("grid", compact ? "divide-y rounded-md border" : "gap-2")}>
+        <ul className={cn("grid", "divide-y", !compact && "border-y")}>
           {requirements.map((r) => {
             const count = links.filter((l) => l.requirementId === r.id).length
             return (
               <li
                 key={r.id}
                 data-testid={`requirement-${r.key}`}
-                className={cn(
-                  "flex items-start gap-2",
-                  compact ? "px-2.5 py-1.5" : "rounded-lg border bg-card p-3",
-                )}
+                className={cn("flex items-start gap-2", compact ? "py-2" : "py-3.5")}
               >
                 <button
                   type="button"
@@ -98,25 +95,25 @@ export function RequirementList({
                   className="grid min-w-0 flex-1 gap-1 text-left"
                 >
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <span className="shrink-0 font-mono text-[11px] font-medium text-muted-foreground">
+                    <span className="shrink-0 font-mono text-[12px] font-medium text-muted-foreground">
                       {r.key}
                     </span>
                     <span
                       className={cn(
-                        "font-medium hover:underline",
-                        compact && "truncate text-[13px]",
+                        "font-medium hover:text-primary",
+                        compact && "truncate text-sm",
                       )}
                     >
                       {r.title}
                     </span>
                   </span>
                   {!compact && r.body && (
-                    <span className="line-clamp-2 text-[13px] text-muted-foreground">{r.body}</span>
+                    <span className="line-clamp-2 text-sm text-muted-foreground">{r.body}</span>
                   )}
                 </button>
                 <span
                   className={cn(
-                    "mt-px shrink-0 rounded-md border px-1.5 py-px font-mono text-[11px]",
+                    "mt-px shrink-0 rounded-md border px-1.5 py-px font-mono text-[12px]",
                     count === 0
                       ? "border-sev-critical/40 text-sev-critical"
                       : "text-muted-foreground",

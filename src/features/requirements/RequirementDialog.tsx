@@ -101,7 +101,7 @@ export function RequirementDialog({
             />
           </div>
           {error && (
-            <p id="req-error" role="alert" className="text-[13px] text-destructive">
+            <p id="req-error" role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}

@@ -32,7 +32,7 @@ export function PairListEditor<K extends string, V extends string>({
   return (
     <div className="grid gap-2" data-testid={`${id}-editor`}>
       {items.length > 0 && (
-        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,5fr)_2rem] gap-2 px-0.5 text-[12px] font-medium text-muted-foreground sm:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,5fr)_2rem] gap-2 px-0.5 text-[13px] font-medium text-muted-foreground sm:grid">
           <span>{keyLabel}</span>
           <span>{valueLabel}</span>
         </div>
@@ -41,7 +41,7 @@ export function PairListEditor<K extends string, V extends string>({
         {items.map((it, i) => (
           <li
             key={i}
-            className="grid grid-cols-[minmax(0,1fr)_2rem] gap-2 rounded-md border p-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)_2rem] sm:border-0 sm:p-0"
+            className="grid grid-cols-[minmax(0,1fr)_2rem] gap-2 rounded-xl bg-secondary p-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)_2rem] sm:bg-transparent sm:p-0"
             data-testid={`${id}-row`}
           >
             <Input

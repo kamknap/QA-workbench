@@ -142,8 +142,8 @@ function Editor({
   return (
     <>
       <SheetHeader className="border-b pr-12">
-        <SheetTitle className="flex items-baseline gap-2 font-normal">
-          <span className="font-mono text-[13px] text-muted-foreground">
+        <SheetTitle className="flex items-baseline gap-2 font-semibold">
+          <span className="shrink-0 font-mono text-sm whitespace-nowrap text-muted-foreground">
             {isNew ? t("tcs.newKey") : tc.key}
           </span>
           <span className="truncate">{tc.title || t("tcs.untitled")}</span>
@@ -153,7 +153,7 @@ function Editor({
         </SheetDescription>
       </SheetHeader>
 
-      <div className="grid flex-1 content-start gap-4 overflow-y-auto p-4">
+      <div className="grid flex-1 content-start gap-6 overflow-y-auto px-6 py-5">
         <div className="grid gap-1.5">
           <Label htmlFor="tc-title">{t("req.title")}</Label>
           <Input id="tc-title" value={tc.title} onChange={(e) => set("title", e.target.value)} />
@@ -161,7 +161,7 @@ function Editor({
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="col-span-2 grid gap-1.5">
-            <span id="tc-status-label" className="text-sm font-medium">
+            <span id="tc-status-label" className="text-[13px] font-medium text-muted-foreground">
               {t("filter.status")}
             </span>
             <ToggleGroup
@@ -225,18 +225,20 @@ function Editor({
         </div>
 
         <fieldset className="grid gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">{t("pc.requirements")}</legend>
+          <legend className="mb-1.5 text-[13px] font-medium text-muted-foreground">
+            {t("pc.requirements")}
+          </legend>
           <ul className="grid gap-1 sm:grid-cols-2" data-testid="tc-requirements">
             {requirements.map((r) => (
               <li key={r.id}>
-                <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
                   <Checkbox
                     checked={reqIds.includes(r.id)}
                     onCheckedChange={(v) =>
                       setReqIds((ids) => (v ? [...ids, r.id] : ids.filter((x) => x !== r.id)))
                     }
                   />
-                  <span className="font-mono text-[12px] text-muted-foreground">{r.key}</span>
+                  <span className="font-mono text-[13px] text-muted-foreground">{r.key}</span>
                   <span className="truncate">{r.title}</span>
                 </label>
               </li>
@@ -255,14 +257,16 @@ function Editor({
         </div>
 
         <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium">{t("tcs.steps")}</legend>
+          <legend className="mb-1.5 text-[13px] font-medium text-muted-foreground">
+            {t("tcs.steps")}
+          </legend>
           <ol className="grid gap-2" data-testid="tc-steps">
             {tc.steps.map((s, i) => (
               <li
                 key={i}
-                className="grid grid-cols-[1.25rem_minmax(0,1fr)_1.75rem] gap-x-2 gap-y-1.5 rounded-md border bg-background p-2"
+                className="grid grid-cols-[1.25rem_minmax(0,1fr)_2rem] gap-x-2 gap-y-1.5 rounded-2xl bg-card p-3"
               >
-                <span className="pt-1.5 font-mono text-[12px] text-muted-foreground">{i + 1}</span>
+                <span className="pt-1.5 font-mono text-[13px] text-muted-foreground">{i + 1}</span>
                 <div className="grid gap-1.5 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                   <Input
                     aria-label={t("tc.stepField", { field: t("tc.action"), n: i + 1 })}
@@ -275,7 +279,7 @@ function Editor({
                     placeholder={t("tc.data")}
                     value={s.data}
                     onChange={(e) => setStep(i, "data", e.target.value)}
-                    className="font-mono text-[12px]"
+                    className="font-mono text-[13px]"
                   />
                   <Input
                     aria-label={t("tc.stepField", { field: t("tc.expectedResult"), n: i + 1 })}
@@ -315,7 +319,7 @@ function Editor({
         </fieldset>
 
         {tc.rationale && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             <span className="font-medium text-foreground">{t("tcs.rationale")}: </span>
             {tc.rationale}
           </p>
@@ -327,7 +331,7 @@ function Editor({
           <span />
         ) : confirmDelete ? (
           <div className="flex items-center gap-2" role="alert">
-            <span className="text-[13px]">{t("tcs.confirmDelete", { key: tc.key })}</span>
+            <span className="text-sm">{t("tcs.confirmDelete", { key: tc.key })}</span>
             <Button
               variant="destructive"
               size="sm"

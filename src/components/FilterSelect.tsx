@@ -23,7 +23,7 @@ export function FilterSelect({
   const { t } = useI18n()
   return (
     <div className="grid gap-1">
-      <label htmlFor={id} className="text-[12px] font-medium text-muted-foreground">
+      <label htmlFor={id} className="text-[13px] font-medium text-muted-foreground">
         {label}
       </label>
       <Select value={value} onValueChange={onChange}>

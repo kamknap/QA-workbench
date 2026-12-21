@@ -6,78 +6,101 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Notebook: a technical, quiet look borrowed from computational notebooks.
- * The app chrome (sidebar + top bar) is one flat surface; the workspace is an
- * inset sheet; panels inside it read like notebook cells.
+ * The look: a computational notebook, finished like a native app.
+ * What you type sits in a recessed grey tray (--card); what you get back is a
+ * raised white document (--raised + shadow-lift). Hairlines instead of boxes,
+ * one filled blue action at a time, amber only while something is running.
  * Type: Google Sans Flex for UI, Google Sans Code for keys, data and code.
  */
 :root {
-  --radius: 0.5rem;
-  --chrome: #eef1f4;
+  --radius: 0.625rem;
+  --chrome: #ececef;
   --background: #ffffff;
-  --foreground: #1f1f1f;
-  --card: #f8fafc;
-  --card-foreground: #1f1f1f;
+  --foreground: #1d1d1f;
+  --card: #f5f5f7;
+  --card-foreground: #1d1d1f;
+  --raised: #ffffff;
+  --thumb: #ffffff;
+  --field: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #1f1f1f;
+  --popover-foreground: #1d1d1f;
   --primary: #0b57d0;
   --primary-foreground: #ffffff;
-  --secondary: #e9eef6;
-  --secondary-foreground: #1f1f1f;
-  --muted: #eef1f4;
-  --muted-foreground: #5e6368;
-  --accent: #d3e3fd;
-  --accent-foreground: #041e49;
+  --secondary: rgb(0 0 0 / 0.055);
+  --secondary-hover: rgb(0 0 0 / 0.09);
+  --secondary-foreground: #1d1d1f;
+  --muted: #ededf0;
+  --muted-foreground: #616166;
+  --accent: rgb(0 0 0 / 0.055);
+  --accent-foreground: #1d1d1f;
+  --tint: #e3ecfb;
+  --tint-hover: #d5e3fa;
+  --note: #fff6e0;
+  --running: #f9ab00;
   --destructive: #b3261e;
-  --border: #dde1e6;
-  --input: #c4c7c5;
+  --border: rgb(0 0 0 / 0.09);
+  --input: rgb(0 0 0 / 0.13);
+  --control: #8e8e93;
   --ring: #0b57d0;
   --sidebar: var(--chrome);
-  --sidebar-foreground: #444746;
-  --sidebar-accent: #d3e3fd;
-  --sidebar-border: #d5d9de;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-active: #ffffff;
 
   --sev-critical: #b3261e;
-  --sev-major: #b05a00;
+  --sev-major: #9a4b00;
   --sev-minor: #0b57d0;
-  --sev-trivial: #5e6368;
+  --sev-trivial: #6e6e73;
   --ok: #146c2e;
-  --warn: #b06000;
-  --gutter: #9aa0a6;
+  --warn: #9a4b00;
+
+  --lift:
+    0 0 0 0.5px rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.05), 0 14px 32px -14px rgb(0 0 0 / 0.18);
+  --segment: 0 0 0 0.5px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.1);
 }
 
 .dark {
-  --chrome: #2a2b2e;
-  --background: #1c1d1f;
-  --foreground: #e3e3e3;
-  --card: #232427;
-  --card-foreground: #e3e3e3;
-  --popover: #2d2e31;
-  --popover-foreground: #e3e3e3;
+  color-scheme: dark;
+  --chrome: #131315;
+  --background: #1e1e20;
+  --foreground: #f2f2f4;
+  --card: #29292c;
+  --card-foreground: #f2f2f4;
+  --raised: #29292c;
+  --thumb: #5c5c62;
+  --field: #343438;
+  --popover: #2f2f33;
+  --popover-foreground: #f2f2f4;
   --primary: #a8c7fa;
   --primary-foreground: #062e6f;
-  --secondary: #303134;
-  --secondary-foreground: #e3e3e3;
-  --muted: #2d2e31;
-  --muted-foreground: #a6a9ad;
-  --accent: #0b3a83;
-  --accent-foreground: #d3e3fd;
+  --secondary: rgb(255 255 255 / 0.09);
+  --secondary-hover: rgb(255 255 255 / 0.14);
+  --secondary-foreground: #f2f2f4;
+  --muted: #343438;
+  --muted-foreground: #a8a8ae;
+  --accent: rgb(255 255 255 / 0.09);
+  --accent-foreground: #f2f2f4;
+  --tint: #263b5e;
+  --tint-hover: #2e4770;
+  --note: #3a3120;
+  --running: #fdd663;
   --destructive: #f2b8b5;
-  --border: #393b3f;
-  --input: #55585d;
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.15);
+  --control: #7c7c82;
   --ring: #a8c7fa;
   --sidebar: var(--chrome);
-  --sidebar-foreground: #c4c7c5;
-  --sidebar-accent: #0b3a83;
-  --sidebar-border: #3c3e42;
+  --sidebar-foreground: #f2f2f4;
+  --sidebar-active: #343438;
 
   --sev-critical: #f2b8b5;
   --sev-major: #ffb870;
   --sev-minor: #a8c7fa;
-  --sev-trivial: #a6a9ad;
-  --ok: #6dd58c;
-  --warn: #fdd663;
-  --gutter: #6f7378;
+  --sev-trivial: #a8a8ae;
+  --ok: #7ddb98;
+  --warn: #ffb870;
+
+  --lift: 0 0 0 0.5px rgb(255 255 255 / 0.14), 0 16px 36px -12px rgb(0 0 0 / 0.6);
+  --segment: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
 @theme inline {
@@ -107,14 +130,24 @@
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-active: var(--sidebar-active);
   --color-sev-critical: var(--sev-critical);
   --color-sev-major: var(--sev-major);
   --color-sev-minor: var(--sev-minor);
   --color-sev-trivial: var(--sev-trivial);
   --color-chrome: var(--chrome);
-  --color-gutter: var(--gutter);
+  --color-raised: var(--raised);
+  --color-thumb: var(--thumb);
+  --color-field: var(--field);
+  --color-control: var(--control);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-tint: var(--tint);
+  --color-tint-hover: var(--tint-hover);
+  --color-note: var(--note);
+  --color-running: var(--running);
+  --shadow-lift: var(--lift);
+  --shadow-segment: var(--segment);
+  --animate-run-ring: run-ring 1.4s linear infinite;
   --color-ok: var(--ok);
   --color-warn: var(--warn);
 }
@@ -125,5 +158,21 @@
   }
   body {
     @apply bg-background text-foreground text-sm antialiased;
+  }
+}
+
+@keyframes run-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

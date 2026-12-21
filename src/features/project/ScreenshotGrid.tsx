@@ -58,7 +58,7 @@ export function ScreenshotGrid({ projectId }: { projectId: string }) {
         {assets?.map((a) => (
           <li
             key={a.id}
-            className="group overflow-hidden rounded-md border bg-background"
+            className="group overflow-hidden rounded-xl bg-field ring-1 ring-input"
             data-testid="screenshot"
           >
             <div className="relative">
@@ -99,7 +99,7 @@ export function ScreenshotGrid({ projectId }: { projectId: string }) {
                   },
                 )
               }}
-              className="h-8 rounded-none border-0 border-t text-[13px] shadow-none focus-visible:ring-0"
+              className="h-8 rounded-none border-0 border-t text-sm shadow-none focus-visible:ring-0"
               data-testid="screenshot-caption"
             />
           </li>
@@ -109,7 +109,7 @@ export function ScreenshotGrid({ projectId }: { projectId: string }) {
             type="button"
             onClick={() => input.current?.click()}
             disabled={uploading > 0}
-            className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-1.5 rounded-md border border-dashed text-[13px] text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-70"
+            className="flex min-h-32 w-full flex-col px-3 py-4 items-center justify-center gap-1.5 rounded-xl border border-dashed border-control text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground disabled:opacity-70"
             data-testid="upload-screenshot"
           >
             {uploading > 0 ? (
@@ -121,7 +121,7 @@ export function ScreenshotGrid({ projectId }: { projectId: string }) {
               <>
                 <ImagePlus className="size-5" aria-hidden />
                 {t("shots.add")}
-                <span className="text-[11px]">{t("shots.formats")}</span>
+                <span className="text-[12px]">{t("shots.formats")}</span>
               </>
             )}
           </button>

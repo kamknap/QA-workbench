@@ -34,18 +34,15 @@ export function ScenarioCard({
       data-testid="scenario-card"
       data-key={tc.key}
       data-decision={accepted ? "accepted" : "pending"}
-      className={cn(
-        "rounded-lg border bg-card transition-colors",
-        accepted && "border-ok/50 bg-ok/[0.04]",
-      )}
+      className={cn("rounded-2xl bg-card transition-colors", accepted && "bg-ok/8")}
     >
-      <div className="flex items-start gap-2 p-3">
+      <div className="flex items-start gap-2 p-4">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-label={open ? t("card.hideSteps") : t("card.showSteps")}
-          className="mt-0.5 rounded p-0.5 text-muted-foreground hover:bg-muted"
+          className="mt-0.5 rounded-md p-0.5 text-muted-foreground hover:bg-muted"
         >
           <ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} />
         </button>
@@ -54,27 +51,22 @@ export function ScenarioCard({
             <KeyChip>{tc.key}</KeyChip>
             <span className="font-medium">{tc.title}</span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
             <TypeBadge value={tc.type} />
             <span
               title={t(`technique.${tc.technique}`)}
-              className="rounded-md bg-accent px-1.5 py-px font-mono text-[11px] font-medium text-accent-foreground"
+              className="font-mono text-[13px] text-foreground"
             >
               {TECHNIQUE_SHORT[tc.technique]}
             </span>
             <PriorityBadge value={tc.priority} />
             {tc.requirementKeys.map((k) => (
-              <span
-                key={k}
-                className="rounded-md border px-1.5 py-px font-mono text-[11px] text-muted-foreground"
-              >
+              <span key={k} className="font-mono text-[13px] text-muted-foreground">
                 {k}
               </span>
             ))}
           </div>
-          {tc.rationale && (
-            <p className="text-[12px] text-muted-foreground italic">{tc.rationale}</p>
-          )}
+          {tc.rationale && <p className="text-[13px] text-muted-foreground">{tc.rationale}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {accepted ? (
@@ -127,7 +119,7 @@ export function ScenarioCard({
         </div>
       </div>
       {open && (
-        <div className="border-t px-3 py-2.5 text-[13px]">
+        <div className="mx-4 border-t py-3 text-sm">
           {tc.preconditions && (
             <p className="mb-2">
               <span className="text-muted-foreground">{t("tc.preconditions")}: </span>
@@ -135,7 +127,7 @@ export function ScenarioCard({
             </p>
           )}
           <ol className="grid gap-2 sm:gap-0">
-            <li className="hidden grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)] gap-2 pb-1 text-[12px] font-medium text-muted-foreground sm:grid">
+            <li className="hidden grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)] gap-2 pb-1 text-[13px] font-medium text-muted-foreground sm:grid">
               <span>#</span>
               <span>{t("tc.action")}</span>
               <span>{t("tc.data")}</span>
@@ -146,11 +138,11 @@ export function ScenarioCard({
                 key={i}
                 className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 gap-y-1 border-t py-1.5 sm:grid-cols-[1.5rem_minmax(0,3fr)_minmax(0,2fr)_minmax(0,4fr)]"
               >
-                <span className="row-span-3 font-mono text-[12px] text-muted-foreground sm:row-span-1">
+                <span className="row-span-3 font-mono text-[13px] text-muted-foreground sm:row-span-1">
                   {i + 1}
                 </span>
                 <span>{s.action}</span>
-                <span className="font-mono text-[12px] text-muted-foreground">{s.data || "—"}</span>
+                <span className="font-mono text-[13px] text-muted-foreground">{s.data || "—"}</span>
                 <span>{s.expected}</span>
               </li>
             ))}

@@ -37,7 +37,11 @@ export function FieldRules({
         const parsed = parseFieldRule(r)
         const design = parsed && designValues(parsed)
         return (
-          <div key={i} className="grid gap-1.5 rounded-md border p-2" data-testid="field-rule">
+          <div
+            key={i}
+            className="grid gap-1.5 rounded-xl bg-secondary p-2.5"
+            data-testid="field-rule"
+          >
             <div className="flex items-center gap-1.5">
               <Input
                 aria-label={t("rules.name", { n: i + 1 })}
@@ -96,7 +100,7 @@ export function FieldRules({
             )}
             {design ? (
               <dl
-                className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px]"
+                className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[12px]"
                 data-testid="computed-values"
               >
                 {design.boundaryValues.length > 0 && (
@@ -115,7 +119,7 @@ export function FieldRules({
                 </dd>
               </dl>
             ) : (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[12px] text-muted-foreground">
                 {r.kind === "range" ? t("rules.enterRange") : t("rules.enterValues")}
               </p>
             )}
@@ -133,7 +137,7 @@ export function FieldRules({
           <Plus /> {t("rules.add")}
         </Button>
       </div>
-      <p className="text-[11px] text-muted-foreground">{t("rules.note")}</p>
+      <p className="text-[12px] text-muted-foreground">{t("rules.note")}</p>
     </div>
   )
 }

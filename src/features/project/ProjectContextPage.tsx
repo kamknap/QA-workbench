@@ -167,7 +167,7 @@ function ProjectEditor({ project }: { project: Project }) {
           <Panel
             title={t("pc.requirements")}
             actions={
-              <Link to="/requirements" className="text-[12px] text-primary hover:underline">
+              <Link to="/requirements" className="text-[13px] text-primary hover:underline">
                 {t("pc.openFullList")}
               </Link>
             }
@@ -234,8 +234,8 @@ function ProjectEditor({ project }: { project: Project }) {
                 <Label htmlFor="confidential" className="flex items-center gap-1.5">
                   <Lock className="size-3.5 text-warn" aria-hidden /> {t("pc.confidential")}
                 </Label>
-                <p className="text-[13px] text-muted-foreground">{t("pc.confidentialBody")}</p>
-                <p className="text-[13px] text-muted-foreground" data-testid="free-tier-note">
+                <p className="text-sm text-muted-foreground">{t("pc.confidentialBody")}</p>
+                <p className="text-sm text-muted-foreground" data-testid="free-tier-note">
                   {t("pc.freeTier")}
                 </p>
               </div>
@@ -274,7 +274,7 @@ function ProjectEditor({ project }: { project: Project }) {
             <DialogTitle>{t("pc.deleteTitle", { name: project.name })}</DialogTitle>
             <DialogDescription>{t("pc.deleteBody")}</DialogDescription>
           </DialogHeader>
-          <p className="text-[13px]" data-testid="delete-project-counts">
+          <p className="text-sm" data-testid="delete-project-counts">
             {t("pc.deleteCounts", {
               requirements: requirements.length,
               reports: reports.length,

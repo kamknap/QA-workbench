@@ -22,12 +22,13 @@ import {
 export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { project } = useActiveProject()
   const { t } = useI18n()
-  const { theme, setTheme } = useTheme()
+  const { theme, resolvedTheme, setTheme } = useTheme()
+  const dark = resolvedTheme === "dark"
   const { session, signOut } = useSession()
   const navigate = useNavigate()
 
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center gap-2 bg-chrome px-3 md:px-3">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-1.5 bg-background/90 px-3 backdrop-blur md:absolute md:top-5 md:right-7 md:h-9 md:bg-transparent md:p-0 md:backdrop-blur-none">
       <Button
         variant="ghost"
         size="icon"
@@ -39,21 +40,28 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <Menu />
       </Button>
 
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center gap-2 md:hidden">
         {project && (
           <>
             <PlatformIcon platform={project.platform} />
             <span className="truncate font-medium" data-testid="active-project-name">
               {project.name}
             </span>
-            <span className="hidden text-xs text-muted-foreground capitalize sm:inline">
-              · {t(`platform.${project.platform}`)}
-            </span>
             {project.isConfidential && <ConfidentialBadge />}
           </>
         )}
       </div>
 
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground max-sm:hidden"
+        onClick={() => setTheme(dark ? "light" : "dark")}
+        aria-label={t(dark ? "top.switchToLight" : "top.switchToDark")}
+        data-testid="toggle-theme"
+      >
+        {dark ? <Sun /> : <Moon />}
+      </Button>
       <LanguageToggle />
 
       <DropdownMenu>
@@ -64,7 +72,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
             aria-label={t("top.userMenu")}
             data-testid="user-menu"
           >
-            <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-[11px] font-semibold text-primary uppercase">
+            <span className="flex size-7.5 items-center justify-center rounded-full bg-foreground text-[13px] font-semibold text-background uppercase">
               {session?.email.charAt(0) ?? <User className="size-3.5" />}
             </span>
           </Button>

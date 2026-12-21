@@ -1,20 +1,32 @@
+import type { ReactNode } from "react"
 import { useI18n } from "@/app/providers/language"
 import type { BugStatus, Priority, Severity, TestStatus, TestType } from "@/lib/schemas"
 import { cn } from "@/lib/utils"
 
 const sevClass: Record<Severity, string> = {
-  critical: "text-sev-critical border-sev-critical/35 bg-sev-critical/10",
-  major: "text-sev-major border-sev-major/35 bg-sev-major/10",
-  minor: "text-sev-minor border-sev-minor/35 bg-sev-minor/10",
-  trivial: "text-sev-trivial border-sev-trivial/35 bg-sev-trivial/10",
+  critical: "text-sev-critical",
+  major: "text-sev-major",
+  minor: "text-sev-minor",
+  trivial: "text-sev-trivial",
 }
 
-const chip =
-  "inline-flex items-center rounded-md border px-1.5 py-px text-[11px] font-medium capitalize whitespace-nowrap"
+/** A coloured dot and a plain word: for facts about an item (severity, type). */
+function Dot({ className, children }: { className: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap text-foreground capitalize">
+      <span className={cn("size-2 rounded-full bg-current", className)} aria-hidden />
+      {children}
+    </span>
+  )
+}
+
+/** A tinted pill: only for the status, the one thing that changes over time. */
+const pill =
+  "inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap"
 
 export function SeverityBadge({ value }: { value: Severity }) {
   const { t } = useI18n()
-  return <span className={cn(chip, sevClass[value])}>{t(`severity.${value}`)}</span>
+  return <Dot className={sevClass[value]}>{t(`severity.${value}`)}</Dot>
 }
 
 const prioArrow: Record<Priority, string> = {
@@ -28,8 +40,12 @@ const prioArrow: Record<Priority, string> = {
 export function PriorityBadge({ value }: { value: Priority }) {
   const { t } = useI18n()
   return (
-    <span className={cn(chip, "border-border text-muted-foreground")}>
-      <span className="mr-1 font-mono" aria-hidden>
+    <span
+      className={
+        "inline-flex items-center text-[13px] whitespace-nowrap capitalize text-foreground"
+      }
+    >
+      <span className="mr-1.5 font-mono text-muted-foreground" aria-hidden>
         {prioArrow[value]}
       </span>
       {t(`priority.${value}`)}
@@ -38,14 +54,14 @@ export function PriorityBadge({ value }: { value: Priority }) {
 }
 
 const typeClass: Record<TestType, string> = {
-  positive: "text-ok border-ok/35 bg-ok/10",
-  negative: "text-sev-critical border-sev-critical/35 bg-sev-critical/10",
-  boundary: "text-sev-minor border-sev-minor/35 bg-sev-minor/10",
+  positive: "text-ok",
+  negative: "text-sev-critical",
+  boundary: "text-sev-minor",
 }
 
 export function TypeBadge({ value }: { value: TestType }) {
   const { t } = useI18n()
-  return <span className={cn(chip, typeClass[value])}>{t(`type.${value}`)}</span>
+  return <Dot className={typeClass[value]}>{t(`type.${value}`)}</Dot>
 }
 
 export function StatusBadge({ value }: { value: TestStatus }) {
@@ -53,10 +69,9 @@ export function StatusBadge({ value }: { value: TestStatus }) {
   return (
     <span
       className={cn(
-        chip,
-        value === "approved"
-          ? "border-primary/35 bg-primary/10 text-primary"
-          : "border-border text-muted-foreground",
+        pill,
+        "capitalize",
+        value === "approved" ? "bg-tint text-primary" : "bg-secondary text-muted-foreground",
       )}
     >
       {t(`status.${value}`)}
@@ -65,18 +80,18 @@ export function StatusBadge({ value }: { value: TestStatus }) {
 }
 
 const bugStatusClass: Record<BugStatus, string> = {
-  new: "border-foreground/25 bg-muted text-foreground",
-  in_progress: "border-primary/35 bg-primary/10 text-primary",
-  ready_for_retest: "border-warn/45 bg-warn/15 text-foreground",
-  closed: "border-ok/35 bg-ok/10 text-ok",
-  reopened: "border-sev-critical/35 bg-sev-critical/10 text-sev-critical",
-  rejected: "border-border text-muted-foreground line-through decoration-1",
+  new: "bg-secondary text-foreground",
+  in_progress: "bg-tint text-primary",
+  ready_for_retest: "bg-sev-major/12 text-sev-major",
+  closed: "bg-ok/12 text-ok",
+  reopened: "bg-sev-critical/12 text-sev-critical",
+  rejected: "bg-secondary text-muted-foreground line-through decoration-1",
 }
 
 export function BugStatusBadge({ value }: { value: BugStatus }) {
   const { t } = useI18n()
   return (
-    <span className={cn(chip, "normal-case", bugStatusClass[value])} data-testid="bug-status">
+    <span className={cn(pill, bugStatusClass[value])} data-testid="bug-status">
       {t(`bugStatus.${value}`)}
     </span>
   )
@@ -84,7 +99,7 @@ export function BugStatusBadge({ value }: { value: BugStatus }) {
 
 export function KeyChip({ children }: { children: React.ReactNode }) {
   return (
-    <span className="shrink-0 font-mono text-[11px] whitespace-nowrap font-medium text-muted-foreground">
+    <span className="shrink-0 font-mono text-[13px] whitespace-nowrap font-medium text-muted-foreground">
       {children}
     </span>
   )

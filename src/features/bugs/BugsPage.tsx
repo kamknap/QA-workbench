@@ -8,6 +8,7 @@ import { EmptyState, PageHeader } from "@/components/ModuleLayout"
 import { NoProjectState } from "@/components/NoProjectState"
 import { BugStatusBadge, KeyChip, PriorityBadge, SeverityBadge } from "@/components/StatusBadges"
 import { Button } from "@/components/ui/button"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Input } from "@/components/ui/input"
 import { DEFAULT_BUG_FILTER, filterBugs, type BugFilter } from "@/lib/bug-tracker"
 import { useBugReports } from "@/lib/queries"
@@ -40,13 +41,21 @@ export function BugsPage() {
   const set = <K extends keyof BugFilter>(k: K, v: BugFilter[K]) =>
     setFilter((f) => ({ ...f, [k]: v }))
 
+  const count = (status: BugFilter["status"]) =>
+    filterBugs(bugs, { ...DEFAULT_BUG_FILTER, status }).length
+  const quick = [
+    { value: "active", label: t("bugs.active"), count: count("active") },
+    { value: "closed", label: t("bugs.closed"), count: count("closed") },
+    { value: "all", label: t("common.all"), count: bugs.length },
+  ]
+
   return (
     <div className="grid gap-4">
       <PageHeader
         title={t("bugs.title")}
         description={t("bugs.description")}
         actions={
-          <Button variant="outline" size="sm" asChild>
+          <Button asChild>
             <Link to="/bug-report">
               <FilePen /> {t("bugs.new")}
             </Link>
@@ -55,8 +64,23 @@ export function BugsPage() {
       />
 
       <div className="flex flex-wrap items-end gap-3">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={filter.status}
+          onValueChange={(v) => v && set("status", v as BugFilter["status"])}
+          aria-label={t("bugs.quickFilter")}
+          className="max-sm:w-full"
+          data-testid="bug-quick-filter"
+        >
+          {quick.map((q) => (
+            <ToggleGroupItem key={q.value} value={q.value} className="max-sm:flex-1">
+              {q.label} <span className="text-muted-foreground">{q.count}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
         <div className="grid w-full gap-1 sm:w-56">
-          <label htmlFor="bug-search" className="text-[12px] font-medium text-muted-foreground">
+          <label htmlFor="bug-search" className="text-[13px] font-medium text-muted-foreground">
             {t("bugs.search")}
           </label>
           <div className="relative">
@@ -69,7 +93,7 @@ export function BugsPage() {
               value={filter.query}
               onChange={(e) => set("query", e.target.value)}
               placeholder={t("bugs.searchPlaceholder")}
-              className="h-7 pl-8"
+              className="pl-8"
               data-testid="bug-search"
             />
           </div>
@@ -99,14 +123,14 @@ export function BugsPage() {
           onChange={(v) => set("priority", v as BugFilter["priority"])}
         />
         {bugs.length > 0 && (
-          <p className="ml-auto text-[12px] text-muted-foreground" data-testid="bug-count">
+          <p className="ml-auto text-[13px] text-muted-foreground" data-testid="bug-count">
             {t("bugs.count", { shown: visible.length, total: bugs.length })}
           </p>
         )}
       </div>
 
       {isLoading ? (
-        <p className="text-[13px] text-muted-foreground">{t("common.loading")}</p>
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : bugs.length === 0 ? (
         <EmptyState icon={<ListTodo />} title={t("bugs.emptyTitle")}>
           {t("bugs.emptyBody")}{" "}
@@ -119,13 +143,10 @@ export function BugsPage() {
       ) : (
         <>
           {/* Desktop: table */}
-          <div
-            className="hidden overflow-x-auto rounded-lg border bg-card md:block"
-            data-testid="bug-table"
-          >
-            <table className="w-full text-[13px]">
+          <div className="hidden overflow-x-auto md:block" data-testid="bug-table">
+            <table className="w-full text-sm">
               <caption className="sr-only">{t("bugs.title")}</caption>
-              <thead className="text-left text-[12px] text-muted-foreground">
+              <thead className="text-left text-[13px] text-muted-foreground">
                 <tr className="border-b">
                   <th scope="col" className="px-3 py-2 font-medium">
                     {t("bugs.col.key")}
@@ -151,31 +172,31 @@ export function BugsPage() {
                 {visible.map((b) => (
                   <tr
                     key={b.id}
-                    className="border-b last:border-0 hover:bg-muted/50"
+                    className="border-b last:border-0 hover:bg-card"
                     data-testid={`bug-row-${b.key}`}
                   >
-                    <td className="px-3 py-1.5">
+                    <td className="px-3 py-2.5">
                       <KeyChip>{b.key}</KeyChip>
                     </td>
-                    <td className="max-w-96 px-2 py-1.5">
+                    <td className="max-w-96 px-2 py-2.5">
                       <button
                         type="button"
                         onClick={() => openBug(b.id)}
-                        className="block max-w-full truncate text-left font-medium hover:underline"
+                        className="block max-w-full truncate text-left font-medium hover:text-primary"
                       >
                         {b.title}
                       </button>
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-2 py-2.5">
                       <SeverityBadge value={b.severity} />
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-2 py-2.5">
                       <PriorityBadge value={b.priority} />
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-2 py-2.5">
                       <BugStatusBadge value={b.status} />
                     </td>
-                    <td className="px-3 py-1.5 text-right text-[12px] text-muted-foreground">
+                    <td className="px-3 py-1.5 text-right text-[13px] text-muted-foreground">
                       <time dateTime={b.statusChangedAt}>
                         {fmt.format(new Date(b.statusChangedAt))}
                       </time>
@@ -187,19 +208,19 @@ export function BugsPage() {
           </div>
 
           {/* Phone: cards */}
-          <ul className="grid gap-2 md:hidden" data-testid="bug-cards">
+          <ul className="divide-y md:hidden" data-testid="bug-cards">
             {visible.map((b) => (
-              <li key={b.id} className="rounded-lg border bg-card">
+              <li key={b.id}>
                 <button
                   type="button"
                   onClick={() => openBug(b.id)}
-                  className="grid w-full gap-1.5 p-3 text-left"
+                  className="grid w-full gap-1.5 py-3.5 text-left"
                 >
                   <span className="flex items-baseline gap-2">
                     <KeyChip>{b.key}</KeyChip>
                     <span className="font-medium">{b.title}</span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
                     <BugStatusBadge value={b.status} />
                     <SeverityBadge value={b.severity} />
                     <PriorityBadge value={b.priority} />

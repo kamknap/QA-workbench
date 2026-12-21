@@ -40,10 +40,11 @@ export function BugReportHistory({
 
   return (
     <Panel
+      surface="plain"
       title={t("br.recent")}
       actions={
         data.length > RECENT ? (
-          <Link to="/bugs" className="text-[13px] text-primary hover:underline">
+          <Link to="/bugs" className="text-sm text-primary hover:underline">
             {t("br.allBugs", { n: data.length })}
           </Link>
         ) : undefined
@@ -51,13 +52,13 @@ export function BugReportHistory({
       data-testid="bug-report-history"
     >
       {isLoading ? (
-        <p className="text-[13px] text-muted-foreground">{t("common.loading")}</p>
+        <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
       ) : data.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">{t("br.noReports")}</p>
+        <p className="text-sm text-muted-foreground">{t("br.noReports")}</p>
       ) : (
-        <ul className="-mx-3 -my-3 divide-y">
+        <ul className="divide-y">
           {data.slice(0, RECENT).map((r) => (
-            <li key={r.id} className="flex items-center gap-2 px-3 py-2" data-testid="history-item">
+            <li key={r.id} className="flex items-center gap-2 py-3" data-testid="history-item">
               <button
                 type="button"
                 onClick={() => onOpen(r)}
@@ -65,11 +66,9 @@ export function BugReportHistory({
               >
                 <span className="flex min-w-0 items-baseline gap-2">
                   <KeyChip>{r.key}</KeyChip>
-                  <span className="truncate text-[13px] font-medium hover:underline">
-                    {r.title}
-                  </span>
+                  <span className="truncate text-sm font-medium hover:text-primary">{r.title}</span>
                 </span>
-                <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-muted-foreground">
                   <BugStatusBadge value={r.status} />
                   <SeverityBadge value={r.severity} />
                   <PriorityBadge value={r.priority} />
