@@ -113,9 +113,7 @@ export const mockTestCases: TestCase[] = [
   },
 ].map((s) => make(s as Seed, false))
 
-export const mockScenarioInput = `As a shopper I want to change the quantity of an item in my cart (1–10), so that I can buy several pieces at once. The subtotal updates immediately; the applied discount code is kept.`
-
-/** Mock output of `scenarios.generate` for `mockScenarioInput`. */
+/** Generated-looking cases for unit tests of the formatters. */
 export const mockGeneratedScenarios: TestCase[] = [
   {
     id: "g-1",

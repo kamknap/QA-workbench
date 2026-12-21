@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { boundaryValues, boundaryValues3, equivalencePartitions } from "./test-design"
+import {
+  boundaryValues,
+  boundaryValues3,
+  designText,
+  designValues,
+  EMPTY_VALUE,
+  equivalencePartitions,
+  NOT_IN_LIST,
+  valuePartitions,
+} from "./test-design"
 
 describe("boundaryValues", () => {
   it("returns two-value BVA for an integer range", () => {
@@ -34,5 +43,40 @@ describe("equivalencePartitions", () => {
     expect(valid).toBeLessThanOrEqual(10)
     expect(p[0]!.representative).toBeLessThan(1)
     expect(p[2]!.representative).toBeGreaterThan(10)
+  })
+})
+
+describe("valuePartitions", () => {
+  it("makes each allowed value valid and adds 'not in the list' and 'empty'", () => {
+    const p = valuePartitions(["card", " blik ", "card", ""])
+    expect(p.map((x) => [x.label, x.valid])).toEqual([
+      ["card", true],
+      ["blik", true],
+      [NOT_IN_LIST, false],
+      [EMPTY_VALUE, false],
+    ])
+  })
+
+  it("picks an invalid representative that is not an allowed value", () => {
+    const p = valuePartitions(["other"])
+    expect(p.find((x) => x.label === NOT_IN_LIST)!.representative).toBe("other_x")
+  })
+
+  it("rejects an empty list", () => {
+    expect(() => valuePartitions([" "])).toThrow()
+  })
+})
+
+describe("designValues and designText", () => {
+  it("computes BVA and EP for a range and none of BVA for a value list", () => {
+    const range = designValues({ name: "Quantity", kind: "range", min: 1, max: 10 })
+    expect(range.boundaryValues).toEqual([0, 1, 10, 11])
+    const list = designValues({ name: "Payment", kind: "values", values: ["card"] })
+    expect(list.boundaryValues).toEqual([])
+    const text = designText([range, list])
+    expect(text).toContain("Field: Quantity\nBoundary values: 0, 1, 10, 11")
+    expect(text).toContain("- 1–10 (valid): 6")
+    expect(text).toContain('- empty (invalid): ""')
+    expect(text).not.toContain("Field: Payment\nBoundary")
   })
 })

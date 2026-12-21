@@ -3,6 +3,7 @@ import { ProviderError } from "./provider.ts"
 import ping from "./fixtures/system.ping.json" with { type: "json" }
 import polish from "./fixtures/bug_report.polish.json" with { type: "json" }
 import suggest from "./fixtures/requirements.suggest.json" with { type: "json" }
+import scenarios from "./fixtures/scenarios.generate.json" with { type: "json" }
 
 /**
  * Mock mode (LLM_MOCK=true): deterministic fixtures, no quota used. The rest of
@@ -11,11 +12,15 @@ import suggest from "./fixtures/requirements.suggest.json" with { type: "json" }
  * "#ratelimit" answers like a Gemini 429.
  * requirements.suggest returns the first 3 pool items whose titles are not in the
  * prompt yet (existing or excluded), or the rewrite fixture for a rewrite.
+ * scenarios.generate returns the smallest count the depth allows, spreads the
+ * requested techniques and the input requirement keys over the cases, and puts
+ * the computed boundary values of the first field into the first case.
  */
 const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "system.ping": { en: ping, pl: ping },
   "bug_report.polish": polish,
   "requirements.suggest": suggest,
+  "scenarios.generate": scenarios,
 }
 
 function mockSuggestions(prompt: string, lang: "en" | "pl") {
@@ -23,6 +28,31 @@ function mockSuggestions(prompt: string, lang: "en" | "pl") {
   if (prompt.includes('<input name="rewrite_title">')) return { suggestions: [f.rewrite] }
   const fresh = f.pool.filter((s) => !prompt.includes(s.title))
   return { suggestions: (fresh.length > 0 ? fresh : f.pool).slice(0, 3) }
+}
+
+function mockScenarios(system: string, prompt: string, lang: "en" | "pl") {
+  const pool = scenarios[lang].pool
+  const count = Number(/between (\d+) and/.exec(system)?.[1] ?? 3)
+  const techniques = [...(/Use only these techniques: (.*)\./.exec(system)?.[1] ?? "other")
+    .matchAll(/([a-z_]+) \(/g)].map((m) => m[1])
+  const reqBlock = /<input name="requirements">\n([\s\S]*?)\n<\/input>/.exec(prompt)?.[1] ?? ""
+  const keys = [...reqBlock.matchAll(/^(REQ-\d+): /gm)].map((m) => m[1])
+  const boundaries = /Boundary values: (.*)/.exec(prompt)?.[1]
+  return {
+    cases: Array.from({ length: count }, (_, i) => {
+      const base = structuredClone(pool[i % pool.length])
+      const round = Math.floor(i / pool.length)
+      return {
+        ...base,
+        title: round ? `${base.title} (${round + 1})` : base.title,
+        steps: i === 0 && boundaries
+          ? base.steps.map((s) => ({ ...s, data: boundaries }))
+          : base.steps,
+        technique: techniques[i % techniques.length] ?? "other",
+        requirementKeys: keys.length ? [keys[i % keys.length]] : [],
+      }
+    }),
+  }
 }
 
 export class MockProvider implements LLMProvider {
@@ -40,6 +70,8 @@ export class MockProvider implements LLMProvider {
       ? { unexpected: "shape" }
       : req.meta.task === "requirements.suggest"
       ? mockSuggestions(text, req.meta.outputLanguage)
+      : req.meta.task === "scenarios.generate"
+      ? mockScenarios(req.system, text, req.meta.outputLanguage)
       : structuredClone(fixture[req.meta.outputLanguage])
     const images = req.parts.filter((p) => "image" in p).length
     return Promise.resolve({

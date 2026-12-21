@@ -38,11 +38,21 @@ export {
   bugReportDraftSchema,
   prioritySchema,
   severitySchema,
+  techniqueSchema,
+  testTypeSchema,
   type BugReportDraft,
   type Priority,
   type Severity,
+  type Technique,
+  type TestType,
 } from "@shared/tasks.ts"
-import { prioritySchema, severitySchema } from "@shared/tasks.ts"
+import {
+  prioritySchema,
+  severitySchema,
+  techniqueSchema,
+  testTypeSchema,
+  type Technique,
+} from "@shared/tasks.ts"
 
 /** Bug tracker statuses (SPEC 5.1a); any status may follow any other. */
 export const BUG_STATUSES = [
@@ -101,17 +111,6 @@ export const requirementSchema = z.object({
 })
 export type Requirement = z.infer<typeof requirementSchema>
 
-export const testTypeSchema = z.enum(["positive", "negative", "boundary"])
-export type TestType = z.infer<typeof testTypeSchema>
-export const techniqueSchema = z.enum([
-  "equivalence_partitioning",
-  "boundary_value_analysis",
-  "decision_table",
-  "state_transition",
-  "error_guessing",
-  "other",
-])
-export type Technique = z.infer<typeof techniqueSchema>
 export const testStatusSchema = z.enum(["draft", "approved"])
 export type TestStatus = z.infer<typeof testStatusSchema>
 

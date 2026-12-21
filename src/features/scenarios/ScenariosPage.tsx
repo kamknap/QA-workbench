@@ -1,13 +1,17 @@
-import { CheckCheck, ListChecks, PenLine, Save } from "lucide-react"
+import { CheckCheck, ListChecks, PenLine } from "lucide-react"
 import { useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { toast } from "sonner"
+import { MAX_SCENARIO_REQUIREMENTS, type Depth } from "@shared/tasks.ts"
 import { useActiveProject } from "@/app/providers/active-project"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
+import { CopyButton } from "@/components/CopyButton"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
 import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
+import { NoProjectState } from "@/components/NoProjectState"
+import { ScreenshotPicker } from "@/components/ScreenshotPicker"
 import { useGenerate } from "@/components/useGenerate"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -15,68 +19,111 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { api } from "@/lib/prototype-api"
-import { CopyButton } from "@/components/CopyButton"
+import { TestCaseSheet } from "@/features/test-cases/TestCaseSheet"
 import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
-import { toNewTestCase } from "@/lib/api"
-import { useRequirements, useCreateTestCases, useTestCases } from "@/lib/queries"
-import { nextTestCaseKey } from "@/lib/requirement-key"
+import { callLlm } from "@/lib/llm"
+import {
+  useAssets,
+  useCreateTestCases,
+  useDeleteTestCases,
+  useRequirements,
+  useSetTestCaseStatus,
+  useTestCases,
+} from "@/lib/queries"
+import {
+  generatedToNew,
+  isIncomplete,
+  parseFieldRule,
+  reviewList,
+  type FieldRuleForm,
+} from "@/lib/scenarios"
 import { techniqueSchema, type Technique, type TestCase } from "@/lib/schemas"
-import { mockScenarioInput } from "@/mocks/test-cases"
-import { FieldRules, type FieldRule } from "./FieldRules"
-import { ScenarioCard, type Decision } from "./ScenarioCard"
+import { FieldRules } from "./FieldRules"
+import { ScenarioCard } from "./ScenarioCard"
 
-type Depth = "smoke" | "standard" | "thorough"
+type RequestedTechnique = Exclude<Technique, "other">
 
 export function ScenariosPage() {
-  const { project } = useActiveProject()
+  const { project, isLoading: projectLoading } = useActiveProject()
   const { lang } = useOutputLanguage()
   const { t, tp } = useI18n()
-  const { data: requirements = [] } = useRequirements(project?.id ?? "")
+  const pid = project?.id ?? ""
+  const { data: requirements = [] } = useRequirements(pid)
+  const { data: savedCases = [] } = useTestCases(pid)
+  const { data: assets = [] } = useAssets(pid)
   // "Generate scenarios" on a requirement opens this page with ?requirement=<id>.
   const [params] = useSearchParams()
   const fromRequirement = params.get("requirement")
-  const [source, setSource] = useState<"text" | "saved">(fromRequirement ? "saved" : "text")
-  const [text, setText] = useState(mockScenarioInput)
-  const [reqIds, setReqIds] = useState<string[]>([fromRequirement ?? "r-2"])
-  const [techniques, setTechniques] = useState<Technique[]>([
+  const [source, setSource] = useState<"text" | "saved">("saved")
+  const [story, setStory] = useState("")
+  const [reqIds, setReqIds] = useState<string[]>(fromRequirement ? [fromRequirement] : [])
+  const [techniques, setTechniques] = useState<RequestedTechnique[]>([
     "boundary_value_analysis",
     "equivalence_partitioning",
     "state_transition",
     "error_guessing",
   ])
   const [depth, setDepth] = useState<Depth>("standard")
-  const [rules, setRules] = useState<FieldRule[]>([{ name: "Quantity", min: "1", max: "10" }])
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({})
-  const [manualIds, setManualIds] = useState<string[]>([])
-  const { data: savedCases = [] } = useTestCases(project?.id ?? "")
-  const gen = useGenerate((_input: string, signal: AbortSignal) =>
-    api.generateScenarios(_input, signal),
-  )
-  const save = useCreateTestCases(project?.id ?? "")
-  const navigate = useNavigate()
+  const [rules, setRules] = useState<FieldRuleForm[]>([])
+  const [assetIds, setAssetIds] = useState<string[]>([])
+  /** Cases accepted or added by hand during this visit stay in the review list. */
+  const [handled, setHandled] = useState<ReadonlySet<string>>(new Set())
+  const [editing, setEditing] = useState<TestCase | null>(null)
+  const create = useCreateTestCases(pid)
+  const setStatus = useSetTestCaseStatus(pid)
+  const del = useDeleteTestCases(pid)
 
-  if (!project) return null
+  const pickedIds = reqIds.filter((id) => requirements.some((r) => r.id === id))
+  const gen = useGenerate(async (signal: AbortSignal) => {
+    const res = await callLlm(
+      "scenarios.generate",
+      pid,
+      {
+        requirementIds: source === "saved" ? pickedIds : [],
+        story: source === "text" ? story : "",
+        techniques,
+        depth,
+        fieldRules: rules.flatMap((r) => parseFieldRule(r) ?? []),
+        assetIds,
+      },
+      lang,
+      signal,
+    )
+    const saved = await create.mutateAsync(generatedToNew(res.data.cases, requirements))
+    toast.success(tp("sc.generated", saved.length))
+    return saved
+  })
 
-  const cases = gen.state.status === "success" ? gen.state.data : []
-  const decisionOf = (id: string): Decision => decisions[id] ?? "pending"
-  const accepted = cases.filter((c) => decisionOf(c.id) === "accepted")
-  const pending = cases.filter((c) => decisionOf(c.id) === "pending")
+  if (!project) return projectLoading ? null : <NoProjectState />
+
+  const review = reviewList(savedCases, handled)
+  const accepted = review.filter((c) => c.status === "approved")
+  const pending = review.filter((c) => c.status === "draft")
+  const rulesOk = !rules.some(isIncomplete)
   const canGenerate =
-    (source === "text" ? text.trim() !== "" : reqIds.length > 0) && techniques.length > 0
+    (source === "text" ? story.trim() !== "" : pickedIds.length > 0) &&
+    techniques.length > 0 &&
+    rulesOk
+  const busy = setStatus.isPending || del.isPending
+  const onError = (e: Error) => toast.error(t("common.errorWith", { error: e.message }))
+  const markHandled = (ids: string[]) => setHandled((s) => new Set([...s, ...ids]))
 
-  const generate = async () => {
-    setDecisions({})
-    await gen.run(text)
+  const decide = (ids: string[], status: TestCase["status"]) => {
+    if (status === "approved") markHandled(ids)
+    setStatus.mutate({ ids, status }, { onError })
   }
+  const discard = (tc: TestCase) =>
+    del.mutate([tc.id], {
+      onSuccess: () => toast.success(t("sc.discarded", { key: tc.key })),
+      onError,
+    })
 
   /** Manual entry works for confidential projects too (SPEC 4.4). */
-  const addManualCase = () => {
-    const key = nextTestCaseKey([...savedCases, ...cases].map((c) => c.key))
-    const tc: TestCase = {
-      id: `manual-${Date.now()}`,
+  const addManualCase = () =>
+    setEditing({
+      id: "",
       projectId: project.id,
-      key,
+      key: "",
       title: "",
       preconditions: "",
       steps: [{ action: "", data: "", expected: "" }],
@@ -86,35 +133,16 @@ export function ScenariosPage() {
       tags: [],
       status: "draft",
       generated: false,
-      requirementKeys: requirements
-        .filter((r) => source === "saved" && reqIds.includes(r.id))
-        .map((r) => r.key),
+      requirementKeys:
+        source === "saved"
+          ? requirements.filter((r) => pickedIds.includes(r.id)).map((r) => r.key)
+          : [],
       rationale: "",
-    }
-    setManualIds((ids) => [...ids, tc.id])
-    gen.set([...cases, tc])
-  }
+    })
 
-  const updateCase = (tc: TestCase) => gen.set(cases.map((c) => (c.id === tc.id ? tc : c)))
-
-  const saveAccepted = () =>
-    save.mutate(
-      accepted.map((c) =>
-        toNewTestCase(
-          { ...c, status: "approved" },
-          requirements.filter((r) => c.requirementKeys.includes(r.key)).map((r) => r.id),
-        ),
-      ),
-      {
-        onSuccess: (saved) => {
-          toast.success(tp("sc.saved", saved.length), {
-            action: { label: t("sc.openCoverage"), onClick: () => navigate("/coverage") },
-          })
-          gen.reset()
-          setDecisions({})
-        },
-      },
-    )
+  const toggleReq = (id: string, on: boolean) =>
+    setReqIds((ids) => (on ? [...ids, id] : ids.filter((x) => x !== id)))
+  const full = pickedIds.length >= MAX_SCENARIO_REQUIREMENTS
 
   return (
     <div className="grid gap-4">
@@ -129,9 +157,62 @@ export function ScenariosPage() {
               <ConfidentialNotice />
               <Tabs value={source} onValueChange={(v) => setSource(v as "text" | "saved")}>
                 <TabsList className="w-full">
-                  <TabsTrigger value="text">{t("sc.pasteText")}</TabsTrigger>
                   <TabsTrigger value="saved">{t("sc.savedReqs")}</TabsTrigger>
+                  <TabsTrigger value="text">{t("sc.pasteText")}</TabsTrigger>
                 </TabsList>
+                <TabsContent value="saved" className="mt-2 grid gap-1.5">
+                  {requirements.length === 0 ? (
+                    <p className="text-[13px] text-muted-foreground">
+                      {t("sc.noRequirements")}{" "}
+                      <Link
+                        to="/requirements"
+                        className="text-primary underline-offset-2 hover:underline"
+                      >
+                        {t("nav.requirements")}
+                      </Link>
+                    </p>
+                  ) : (
+                    <>
+                      <ul
+                        className="grid max-h-64 gap-1 overflow-y-auto rounded-md border p-1"
+                        aria-label={t("sc.savedReqs")}
+                        data-testid="requirement-picker"
+                      >
+                        {requirements.map((r) => {
+                          const on = pickedIds.includes(r.id)
+                          return (
+                            <li key={r.id}>
+                              <label className="flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-muted has-disabled:cursor-not-allowed has-disabled:opacity-50">
+                                <Checkbox
+                                  checked={on}
+                                  disabled={!on && full}
+                                  onCheckedChange={(v) => toggleReq(r.id, v === true)}
+                                  className="mt-0.5"
+                                  data-testid={`pick-${r.key}`}
+                                />
+                                <span className="text-[13px]">
+                                  <span className="mr-1.5 font-mono text-[11px] text-muted-foreground">
+                                    {r.key}
+                                  </span>
+                                  {r.title}
+                                </span>
+                              </label>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                      <p
+                        className="text-[11px] text-muted-foreground"
+                        data-testid="requirement-count"
+                      >
+                        {t("sc.reqLimit", {
+                          count: pickedIds.length,
+                          max: MAX_SCENARIO_REQUIREMENTS,
+                        })}
+                      </p>
+                    </>
+                  )}
+                </TabsContent>
                 <TabsContent value="text" className="mt-2">
                   <Label htmlFor="story" className="sr-only">
                     {t("sc.storyLabel")}
@@ -139,38 +220,12 @@ export function ScenariosPage() {
                   <Textarea
                     id="story"
                     rows={5}
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
+                    maxLength={8000}
+                    value={story}
+                    onChange={(e) => setStory(e.target.value)}
                     placeholder={t("sc.storyPlaceholder")}
                     data-testid="story-input"
                   />
-                </TabsContent>
-                <TabsContent value="saved" className="mt-2">
-                  <ul className="grid gap-1 rounded-md border p-1" aria-label={t("sc.savedReqs")}>
-                    {requirements.map((r) => (
-                      <li key={r.id}>
-                        <label className="flex cursor-pointer items-start gap-2 rounded px-2 py-1.5 hover:bg-muted">
-                          <Checkbox
-                            checked={reqIds.includes(r.id)}
-                            onCheckedChange={(v) =>
-                              setReqIds((ids) =>
-                                v ? [...ids, r.id] : ids.filter((x) => x !== r.id),
-                              )
-                            }
-                            className="mt-0.5"
-                          />
-                          <span className="grid gap-0.5">
-                            <span className="text-[13px]">
-                              <span className="mr-1.5 font-mono text-[11px] text-muted-foreground">
-                                {r.key}
-                              </span>
-                              {r.title}
-                            </span>
-                          </span>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
                 </TabsContent>
               </Tabs>
 
@@ -178,7 +233,7 @@ export function ScenariosPage() {
                 <legend className="mb-2 text-sm font-medium">{t("sc.techniques")}</legend>
                 <div className="grid gap-1.5 sm:grid-cols-2" data-testid="techniques">
                   {techniqueSchema.options
-                    .filter((tech) => tech !== "other")
+                    .filter((tech): tech is RequestedTechnique => tech !== "other")
                     .map((tech) => (
                       <label
                         key={tech}
@@ -211,16 +266,13 @@ export function ScenariosPage() {
                   className="w-full"
                   data-testid="depth"
                 >
-                  <ToggleGroupItem value="smoke" className="flex-1">
-                    {t("sc.depth.smoke")}
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="standard" className="flex-1">
-                    {t("sc.depth.standard")}
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="thorough" className="flex-1">
-                    {t("sc.depth.thorough")}
-                  </ToggleGroupItem>
+                  {(["smoke", "standard", "thorough"] as const).map((d) => (
+                    <ToggleGroupItem key={d} value={d} className="flex-1">
+                      {t(`sc.depth.${d}`)}
+                    </ToggleGroupItem>
+                  ))}
                 </ToggleGroup>
+                <p className="text-[11px] text-muted-foreground">{t(`sc.depthHint.${depth}`)}</p>
               </div>
 
               <fieldset>
@@ -231,6 +283,14 @@ export function ScenariosPage() {
                 <FieldRules rules={rules} onChange={setRules} />
               </fieldset>
 
+              <ScreenshotPicker
+                assets={assets}
+                selected={assetIds}
+                onChange={setAssetIds}
+                label={t("sug.screenshots")}
+                emptyText={t("br.noScreenshots")}
+              />
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] text-muted-foreground">
                   {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
@@ -240,7 +300,7 @@ export function ScenariosPage() {
                     <PenLine /> {t("sc.addManually")}
                   </Button>
                   <AiActionButton
-                    onClick={generate}
+                    onClick={() => gen.run()}
                     disabled={!canGenerate || gen.state.status === "loading"}
                     data-testid="generate"
                   >
@@ -253,30 +313,34 @@ export function ScenariosPage() {
         }
         output={
           <>
-            {gen.state.status === "idle" && (
+            {gen.state.status === "loading" && (
+              <GeneratingState label={t("sc.generating")} onCancel={gen.cancel} />
+            )}
+            {gen.state.status === "error" && (
+              <GenerateError
+                message={gen.state.message}
+                code={gen.state.code}
+                onRetry={() => gen.run()}
+              />
+            )}
+            {review.length === 0 && gen.state.status !== "loading" && (
               <EmptyState
                 icon={<ListChecks />}
                 title={t("sc.emptyTitle")}
                 data-testid="scenarios-empty"
               >
                 {t("sc.emptyBody")}{" "}
-                <Link to="/coverage" className="text-primary underline-offset-2 hover:underline">
-                  {t("nav.coverage")}
+                <Link to="/test-cases" className="text-primary underline-offset-2 hover:underline">
+                  {t("nav.testCases")}
                 </Link>
                 .
               </EmptyState>
             )}
-            {gen.state.status === "loading" && (
-              <GeneratingState label={t("sc.generating")} onCancel={gen.cancel} />
-            )}
-            {gen.state.status === "error" && (
-              <GenerateError message={gen.state.message} code={gen.state.code} onRetry={generate} />
-            )}
-            {cases.length > 0 && (
+            {review.length > 0 && (
               <div className="grid gap-3" data-testid="scenario-review">
                 <div className="sticky top-12 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background/95 px-3 py-2 backdrop-blur">
                   <p className="text-[13px]" aria-live="polite" data-testid="review-summary">
-                    <span className="font-medium">{tp("sc.cases", cases.length)}</span>
+                    <span className="font-medium">{tp("sc.cases", review.length)}</span>
                     <span className="text-muted-foreground">
                       {", "}
                       {t("sc.reviewCounts", {
@@ -294,38 +358,31 @@ export function ScenariosPage() {
                       data-testid="copy-cases-jira"
                     />
                     <Button
-                      variant="outline"
                       size="sm"
-                      disabled={pending.length === 0}
+                      disabled={pending.length === 0 || busy}
                       onClick={() =>
-                        setDecisions((d) => ({
-                          ...d,
-                          ...Object.fromEntries(pending.map((c) => [c.id, "accepted" as const])),
-                        }))
+                        decide(
+                          pending.map((c) => c.id),
+                          "approved",
+                        )
                       }
                       data-testid="approve-all"
                     >
                       <CheckCheck /> {t("sc.approveAll")}
                     </Button>
-                    <Button
-                      size="sm"
-                      disabled={accepted.length === 0 || save.isPending}
-                      onClick={saveAccepted}
-                      data-testid="save-test-cases"
-                    >
-                      <Save /> {t("sc.save")} {accepted.length || ""}
-                    </Button>
                   </div>
                 </div>
+                <p className="text-[11px] text-muted-foreground">{t("sc.reviewNote")}</p>
                 <ul className="grid gap-2">
-                  {cases.map((tc) => (
+                  {review.map((tc) => (
                     <ScenarioCard
                       key={tc.id}
                       tc={tc}
-                      decision={decisionOf(tc.id)}
-                      onDecide={(d) => setDecisions((s) => ({ ...s, [tc.id]: d }))}
-                      onChange={updateCase}
-                      startEditing={manualIds.includes(tc.id)}
+                      busy={busy}
+                      onAccept={() => decide([tc.id], "approved")}
+                      onUndo={() => decide([tc.id], "draft")}
+                      onEdit={() => setEditing(tc)}
+                      onDiscard={() => discard(tc)}
                     />
                   ))}
                 </ul>
@@ -333,6 +390,11 @@ export function ScenariosPage() {
             )}
           </>
         }
+      />
+      <TestCaseSheet
+        testCase={editing}
+        onClose={() => setEditing(null)}
+        onCreated={(tc) => markHandled([tc.id])}
       />
     </div>
   )

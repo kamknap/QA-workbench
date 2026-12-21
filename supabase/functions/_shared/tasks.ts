@@ -92,6 +92,104 @@ export const requirementSuggestOutputSchema = z.object({
   suggestions: z.array(requirementSuggestionSchema).min(1).max(SUGGESTIONS_PER_CALL),
 })
 
+// ---- scenarios.generate (SPEC 5.2) ----------------------------------------------
+
+export const testTypeSchema = z.enum(["positive", "negative", "boundary"])
+export type TestType = z.infer<typeof testTypeSchema>
+export const techniqueSchema = z.enum([
+  "equivalence_partitioning",
+  "boundary_value_analysis",
+  "decision_table",
+  "state_transition",
+  "error_guessing",
+  "other",
+])
+export type Technique = z.infer<typeof techniqueSchema>
+
+/** Requirements per generation (owner's choice in the Stage 2 plan). */
+export const MAX_SCENARIO_REQUIREMENTS = 5
+export const MAX_FIELD_RULES = 10
+export const depthSchema = z.enum(["smoke", "standard", "thorough"])
+export type Depth = z.infer<typeof depthSchema>
+/** Test cases per call for each depth (owner's choice in the Stage 2 plan). */
+export const DEPTH_CASES: Record<Depth, { min: number; max: number }> = {
+  smoke: { min: 3, max: 5 },
+  standard: { min: 6, max: 10 },
+  thorough: { min: 10, max: 20 },
+}
+
+const fieldName = z.string().trim().min(1).max(80)
+export const fieldRuleSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      name: fieldName,
+      kind: z.literal("range"),
+      min: z.number().finite(),
+      max: z.number().finite(),
+      step: z.number().positive().finite().optional(),
+    })
+    .strict()
+    .refine((r) => r.min <= r.max, { message: "min must not be greater than max" }),
+  z
+    .object({
+      name: fieldName,
+      kind: z.literal("values"),
+      values: z.array(z.string().trim().min(1).max(100)).min(1).max(30),
+    })
+    .strict(),
+])
+
+export const scenariosGenerateInputSchema = z
+  .object({
+    /** Saved requirements (ids); the function loads their text through RLS. */
+    requirementIds: z.array(z.uuid()).max(MAX_SCENARIO_REQUIREMENTS).default([]),
+    /** Pasted user story or requirement, when no saved requirement is picked. */
+    story: z.string().trim().max(8000).default(""),
+    techniques: z
+      .array(techniqueSchema.exclude(["other"]))
+      .min(1)
+      .max(5),
+    depth: depthSchema,
+    /** BVA and EP values are computed from these in code (SPEC 5.2). */
+    fieldRules: z.array(fieldRuleSchema).max(MAX_FIELD_RULES).default([]),
+    assetIds: z.array(z.uuid()).max(MAX_IMAGES).default([]),
+  })
+  .strict()
+  .refine((i) => i.requirementIds.length > 0 || i.story !== "", {
+    message: "Pick a saved requirement or paste a story.",
+    path: ["story"],
+  })
+export type ScenariosGenerateInput = z.input<typeof scenariosGenerateInputSchema>
+
+export const generatedTestCaseSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  preconditions: z.string().trim().max(2000),
+  steps: z
+    .array(
+      z.object({
+        action: z.string().trim().min(1).max(1000),
+        data: z.string().trim().max(1000),
+        expected: z.string().trim().min(1).max(1000),
+      }),
+    )
+    .min(1)
+    .max(20),
+  type: testTypeSchema,
+  technique: techniqueSchema,
+  priority: prioritySchema,
+  tags: z.array(z.string().trim().min(1).max(40)).max(8),
+  /** Keys of the input requirements this case covers; empty for a pasted story. */
+  requirementKeys: z.array(z.string().regex(/^REQ-[0-9]+$/)).max(MAX_SCENARIO_REQUIREMENTS),
+  /** One line: how the technique was applied. */
+  rationale: z.string().trim().min(1).max(300),
+})
+export type GeneratedTestCase = z.infer<typeof generatedTestCaseSchema>
+
+/** Count per depth and requirement keys are checked against the input by the task. */
+export const scenariosGenerateOutputSchema = z.object({
+  cases: z.array(generatedTestCaseSchema).min(1).max(DEPTH_CASES.thorough.max),
+})
+
 // ---- registry ---------------------------------------------------------------
 
 export const taskContracts = {
@@ -104,6 +202,11 @@ export const taskContracts = {
   "requirements.suggest": {
     input: requirementSuggestInputSchema,
     output: requirementSuggestOutputSchema,
+    needsProject: true,
+  },
+  "scenarios.generate": {
+    input: scenariosGenerateInputSchema,
+    output: scenariosGenerateOutputSchema,
     needsProject: true,
   },
 } as const

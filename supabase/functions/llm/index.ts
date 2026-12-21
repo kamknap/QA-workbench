@@ -67,6 +67,15 @@ const deps: Deps = {
         if (error) throw error
         return (data ?? []).map((r: { title: string }) => r.title)
       },
+      async requirementsByIds(projectId, ids) {
+        const { data, error } = await sb
+          .from("requirements")
+          .select("key, title, body")
+          .eq("project_id", projectId)
+          .in("id", ids)
+        if (error) throw error
+        return (data ?? []) as { key: string; title: string; body: string }[]
+      },
       async downloadImage(path) {
         const { data, error } = await sb.storage.from(BUCKET).download(path)
         if (error || !data) throw error ?? new Error(`cannot download ${path}`)
