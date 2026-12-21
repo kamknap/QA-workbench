@@ -27,6 +27,10 @@ import { cn } from "@/lib/utils"
 import { BugReportEditor } from "./BugReportEditor"
 import { BugReportHistory } from "./BugReportHistory"
 
+/** Long option labels are cut with an ellipsis instead of widening the column. */
+const SELECT_FIT =
+  "w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+
 const NO_ENV = "__none"
 
 /** "Name · details" of the picked environment or device, empty when none is picked. */
@@ -165,12 +169,12 @@ export function BugReportPage() {
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
+                  <div className="grid min-w-0 gap-1.5">
                     <Label htmlFor="br-input-env">{t("br.environment")}</Label>
                     <Select value={env} onValueChange={setEnv}>
                       <SelectTrigger
                         id="br-input-env"
-                        className="w-full"
+                        className={SELECT_FIT}
                         data-testid="input-environment"
                       >
                         <SelectValue />
@@ -186,12 +190,12 @@ export function BugReportPage() {
                     </Select>
                   </div>
 
-                  <div className="grid gap-1.5">
+                  <div className="grid min-w-0 gap-1.5">
                     <Label htmlFor="br-input-device">{t("br.device")}</Label>
                     <Select value={device} onValueChange={setDevice}>
                       <SelectTrigger
                         id="br-input-device"
-                        className="w-full"
+                        className={SELECT_FIT}
                         data-testid="input-device"
                       >
                         <SelectValue />
