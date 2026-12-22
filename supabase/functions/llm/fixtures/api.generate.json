@@ -1,0 +1,16 @@
+{
+  "en": {
+    "positive": "Valid request returns success",
+    "validation": "Empty body is rejected",
+    "auth": "Request without a token is rejected",
+    "notFound": "Unknown id returns 404",
+    "notes": ["The documentation does not describe error response bodies."]
+  },
+  "pl": {
+    "positive": "Poprawne żądanie zwraca sukces",
+    "validation": "Puste body jest odrzucane",
+    "auth": "Żądanie bez tokenu jest odrzucane",
+    "notFound": "Nieznane id zwraca 404",
+    "notes": ["Dokumentacja nie opisuje treści odpowiedzi z błędem."]
+  }
+}

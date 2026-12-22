@@ -3,6 +3,63 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      api_suites: {
+        Row: {
+          base_url: string
+          case_count: number
+          created_at: string
+          id: string
+          operations: NonNullable<Json>
+          output_language: string
+          owner_id: string
+          project_id: string
+          result: NonNullable<Json>
+          source_kind: string
+          source_text: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          base_url?: string
+          case_count: number
+          created_at?: string
+          id?: string
+          operations: NonNullable<Json>
+          output_language?: string
+          owner_id?: string
+          project_id: string
+          result: NonNullable<Json>
+          source_kind: string
+          source_text?: string
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          base_url?: string
+          case_count?: number
+          created_at?: string
+          id?: string
+          operations?: NonNullable<Json>
+          output_language?: string
+          owner_id?: string
+          project_id?: string
+          result?: NonNullable<Json>
+          source_kind?: string
+          source_text?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "api_suites_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bug_reports: {
         Row: {
           actual: string

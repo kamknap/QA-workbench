@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { CodegenTarget, Framework } from "@shared/codegen.ts"
-import type { DebugAnalysis } from "@shared/tasks.ts"
+import type { ApiSuiteResult, DebugAnalysis, HttpMethod } from "@shared/tasks.ts"
 
 /**
  * Domain schemas. In Stage 0 they validate the mock data; from Stage 1 they are
@@ -183,6 +183,29 @@ export interface DebugSessionRecord {
   platform: Platform
   input: { code: string; error: string; logs: string; assetId: string | null }
   result: DebugAnalysis
+  outputLanguage: "en" | "pl"
+  createdAt: string
+}
+
+/** A picked operation as saved with an API suite (details are not kept). */
+export interface SavedApiOperation {
+  id: string
+  method: HttpMethod
+  path: string
+  summary: string
+  statuses: number[]
+  secured: boolean
+}
+
+export interface ApiSuiteRecord {
+  id: string
+  projectId: string
+  sourceKind: "openapi" | "curl"
+  sourceText: string
+  title: string
+  baseUrl: string
+  operations: SavedApiOperation[]
+  result: ApiSuiteResult
   outputLanguage: "en" | "pl"
   createdAt: string
 }
