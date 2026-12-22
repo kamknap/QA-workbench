@@ -4,7 +4,9 @@
  * with the same Zod schema before anything renders it.
  */
 import {
+  type LlmErrorBody,
   type LlmErrorCode,
+  type LlmLimitReason,
   type LlmUsageInfo,
   type OutputLanguage,
   type TaskInput,
@@ -18,14 +20,26 @@ import { supabase } from "@/lib/supabase"
 const LLM_URL =
   import.meta.env.VITE_LLM_URL || `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/llm`
 
+/** Details of a `rate_limited` failure: which limit, how long Gemini asked to wait, its text. */
+export interface LimitInfo {
+  reason?: LlmLimitReason
+  retryAfter?: number
+  detail?: string
+}
+
 export class LlmError extends Error {
   constructor(
     public code: LlmErrorCode | "network",
     message: string,
-    public retryAfter?: number,
+    public limit?: LimitInfo,
   ) {
     super(message)
   }
+}
+
+/** The limit details of a thrown error, if it is an LlmError that carries any. */
+export function limitOf(e: unknown): LimitInfo | undefined {
+  return e instanceof LlmError ? e.limit : undefined
 }
 
 export interface LlmResult<T> {
@@ -64,14 +78,16 @@ export async function callLlm<T extends TaskName>(
   const body = (await res.json().catch(() => null)) as {
     data?: unknown
     usage?: LlmUsageInfo
-    error?: { code: LlmErrorCode; message: string; retryAfter?: number }
+    error?: LlmErrorBody
   } | null
   if (!res.ok || !body || body.error) {
     const err = body?.error
     throw new LlmError(
       err?.code ?? (res.status === 401 ? "unauthorized" : "provider_error"),
       err?.message ?? `HTTP ${res.status}`,
-      err?.retryAfter,
+      err && (err.reason || err.retryAfter !== undefined || err.detail)
+        ? { reason: err.reason, retryAfter: err.retryAfter, detail: err.detail }
+        : undefined,
     )
   }
   const parsed = taskContracts[task].output.safeParse(body.data)

@@ -19,13 +19,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
-import { callLlm } from "@/lib/llm"
+import { callLlm, type LimitInfo, limitOf } from "@/lib/llm"
 import { useAddRequirement, useAssets, useRequirements } from "@/lib/queries"
 import { freshSuggestions } from "@/lib/suggestions"
 
 interface Failure {
   message: string
   code?: string
+  limit?: LimitInfo
   /** What "Try again" repeats. */
   kind: "batch" | "rewrite"
 }
@@ -49,6 +50,7 @@ const failureOf = (e: unknown, kind: Failure["kind"]): Failure => {
     kind,
     message: e instanceof Error ? e.message : String(e),
     code: typeof code === "string" ? code : undefined,
+    limit: limitOf(e),
   }
 }
 
@@ -320,6 +322,7 @@ export function SuggestRequirementsDialog({
           <GenerateError
             message={failure.message}
             code={failure.code}
+            limit={failure.limit}
             onRetry={() => void (failure.kind === "rewrite" ? rewrite() : loadBatch())}
           />
         )}

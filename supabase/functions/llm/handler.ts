@@ -5,7 +5,9 @@
 import { z } from "zod"
 import { DAY_MS, LLM_LIMITS, MINUTE_MS } from "../_shared/limits.ts"
 import {
+  type LlmErrorBody,
   type LlmErrorCode,
+  type LlmLimitReason,
   llmRequestSchema,
   MAX_IMAGE_BYTES,
   MAX_IMAGES,
@@ -98,22 +100,37 @@ export class LlmFailure extends Error {
     public code: LlmErrorCode,
     message: string,
     public retryAfter?: number,
+    public reason?: LlmLimitReason,
+    public detail?: string,
   ) {
     super(message)
   }
 }
 
-const fail = (e: LlmFailure) =>
-  json(
-    {
-      error: {
-        code: e.code,
-        message: e.message,
-        ...(e.retryAfter !== undefined ? { retryAfter: e.retryAfter } : {}),
-      },
-    },
-    STATUS[e.code],
-  )
+const fail = (e: LlmFailure) => {
+  const error: LlmErrorBody = { code: e.code, message: e.message }
+  if (e.retryAfter !== undefined) error.retryAfter = e.retryAfter
+  if (e.reason) error.reason = e.reason
+  if (e.detail) error.detail = e.detail
+  return json({ error }, STATUS[e.code])
+}
+
+/** A provider limit (429, 503, call timeout) as the failure the client sees. */
+export function limitFailure(e: ProviderError): LlmFailure {
+  const reason: LlmLimitReason = e.status === 503
+    ? "overloaded"
+    : e.status === 504
+    ? "timeout"
+    : e.quota ?? "unknown"
+  const message = {
+    minute: "Gemini per-minute limit reached.",
+    daily: "Gemini daily quota for this model is used up.",
+    unknown: "Gemini rate limit reached (Gemini did not say which limit).",
+    overloaded: "Gemini is overloaded.",
+    timeout: "Gemini did not answer in time.",
+  }[reason]
+  return new LlmFailure("rate_limited", message, e.retryAfter, reason, e.message.slice(0, 500))
+}
 
 /** JSON Schema for the model, from the task's Zod output schema. */
 export function outputJsonSchema(schema: z.ZodType): Record<string, unknown> {
@@ -181,8 +198,11 @@ async function timed<T>(provider: LLMProvider, fn: () => Promise<T>): Promise<T>
     return r
   } catch (e) {
     const status = e instanceof ProviderError ? e.status : "error"
+    const quota = e instanceof ProviderError && e.quota ? ` quota=${e.quota}` : ""
     console.info(
-      `llm call model=${provider.model} status=${status} ms=${Math.round(performance.now() - t0)}`,
+      `llm call model=${provider.model} status=${status}${quota} ms=${
+        Math.round(performance.now() - t0)
+      } message=${JSON.stringify(messageOf(e).slice(0, 300))}`,
     )
     throw e
   }
@@ -372,15 +392,7 @@ async function run(
           attempt-- // the switch is not one of the two validation attempts
           continue
         }
-        throw new LlmFailure(
-          "rate_limited",
-          e.status === 429
-            ? "Gemini rate limit reached. Try again in a minute."
-            : e.status === 504
-            ? "Gemini did not answer in time. Try again in a minute."
-            : "Gemini is overloaded. Try again in a minute.",
-          e.retryAfter,
-        )
+        throw limitFailure(e)
       }
       throw new LlmFailure("provider_error", messageOf(e))
     }

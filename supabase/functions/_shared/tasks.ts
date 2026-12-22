@@ -292,6 +292,23 @@ export const llmErrorCodes = [
 ] as const
 export type LlmErrorCode = (typeof llmErrorCodes)[number]
 
+/**
+ * Why a `rate_limited` failure happened: Gemini's per-minute or daily quota (429),
+ * a 429 without quota details, the model overloaded (503), or no answer in time.
+ */
+export const llmLimitReasons = ["minute", "daily", "unknown", "overloaded", "timeout"] as const
+export type LlmLimitReason = (typeof llmLimitReasons)[number]
+
+export interface LlmErrorBody {
+  code: LlmErrorCode
+  message: string
+  /** Seconds Gemini asked to wait, when it said so. */
+  retryAfter?: number
+  reason?: LlmLimitReason
+  /** Gemini's own error text, shown as plain text for diagnosis. */
+  detail?: string
+}
+
 export interface LlmUsageInfo {
   inputTokens: number
   outputTokens: number
@@ -300,6 +317,4 @@ export interface LlmUsageInfo {
   mock: boolean
 }
 
-export type LlmResponse<T = unknown> =
-  | { data: T; usage: LlmUsageInfo }
-  | { error: { code: LlmErrorCode; message: string; retryAfter?: number } }
+export type LlmResponse<T = unknown> = { data: T; usage: LlmUsageInfo } | { error: LlmErrorBody }

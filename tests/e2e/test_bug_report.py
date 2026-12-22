@@ -23,6 +23,17 @@ def test_invalid_output_shows_error_with_try_again(page: Page, project: dict) ->
     )
 
 
+def test_rate_limit_names_the_limit_and_the_wait(page: Page, project: dict) -> None:
+    page.goto("/bug-report")
+    page.get_by_test_id("raw-notes").fill("#ratelimit notes")
+    page.get_by_role("button", name="Generate").click()
+    error = page.get_by_test_id("generate-error")
+    expect(error).to_have_attribute("data-reason", "minute")
+    expect(error).to_contain_text("Per-minute limit reached")
+    expect(page.get_by_test_id("limit-retry-after")).to_have_text("Gemini asked to wait 30 s.")
+    expect(page.get_by_test_id("limit-detail")).to_contain_text("mock rate limit")
+
+
 def test_output_language_follows_interface(page: Page, project: dict) -> None:
     page.goto("/bug-report")
     page.get_by_role("radio", name="Polski").click()

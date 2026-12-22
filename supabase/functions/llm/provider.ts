@@ -33,10 +33,14 @@ export class ProviderError extends Error {
     message: string,
     public status: number,
     public retryAfter?: number,
+    /** Which Gemini quota a 429 hit, when its QuotaFailure details name one. */
+    public quota?: QuotaScope,
   ) {
     super(message)
   }
 }
+
+export type QuotaScope = "minute" | "daily"
 
 /** Output that is not JSON at all; handled like output that fails the schema. */
 export class UnparseableOutputError extends Error {}
@@ -89,7 +93,12 @@ export class GeminiProvider implements LLMProvider {
       const status = typeof (e as { status?: unknown }).status === "number"
         ? (e as { status: number }).status
         : 502
-      throw new ProviderError(readableError(e), status, retryAfterFrom(e))
+      throw new ProviderError(
+        readableError(e),
+        status,
+        retryAfterFrom(e),
+        status === 429 ? quotaScopeFrom(e) : undefined,
+      )
     }
     const text = res.text ?? ""
     let json: unknown
@@ -130,4 +139,15 @@ export function readableError(e: unknown): string {
 export function retryAfterFrom(e: unknown): number | undefined {
   const m = /"retryDelay":\s*"(\d+(?:\.\d+)?)s"/.exec(e instanceof Error ? e.message : String(e))
   return m ? Math.ceil(Number(m[1])) : undefined
+}
+
+/**
+ * Gemini's 429 body lists QuotaFailure violations whose quotaId names the window,
+ * e.g. "GenerateRequestsPerDayPerProjectPerModel-FreeTier". Some 429s carry none.
+ */
+export function quotaScopeFrom(e: unknown): QuotaScope | undefined {
+  const raw = e instanceof Error ? e.message : String(e)
+  if (/PerDay/i.test(raw)) return "daily"
+  if (/PerMinute/i.test(raw)) return "minute"
+  return undefined
 }

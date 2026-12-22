@@ -329,6 +329,7 @@ export function ScenariosPage() {
               <GenerateError
                 message={gen.state.message}
                 code={gen.state.code}
+                limit={gen.state.limit}
                 onRetry={() => gen.run()}
               />
             )}

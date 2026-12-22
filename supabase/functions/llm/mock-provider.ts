@@ -10,7 +10,7 @@ import review from "./fixtures/requirements.review.json" with { type: "json" }
  * Mock mode (LLM_MOCK=true): deterministic fixtures, no quota used. The rest of
  * the pipeline (auth, limits, validation, usage) runs as in production.
  * Test hooks in the user's text: "#fail" returns output that fails validation,
- * "#ratelimit" answers like a Gemini 429.
+ * "#ratelimit" answers like a Gemini per-minute 429 that asks to wait 30 s.
  * requirements.suggest returns the first 3 pool items whose titles are not in the
  * prompt yet (existing or excluded), or the rewrite fixture for a rewrite.
  * scenarios.generate returns the smallest count the depth allows, spreads the
@@ -75,7 +75,7 @@ export class MockProvider implements LLMProvider {
   generate(req: GenerateRequest): Promise<GenerateResult> {
     const text = req.parts.map((p) => ("text" in p ? p.text : "")).join("\n")
     if (text.includes("#ratelimit")) {
-      return Promise.reject(new ProviderError("mock rate limit", 429, 30))
+      return Promise.reject(new ProviderError("mock rate limit", 429, 30, "minute"))
     }
     const fixture = fixtures[req.meta.task]
     if (!fixture) return Promise.reject(new ProviderError(`no fixture for ${req.meta.task}`, 500))

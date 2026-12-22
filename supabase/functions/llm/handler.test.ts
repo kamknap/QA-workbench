@@ -1,7 +1,13 @@
 import { assert, assertEquals } from "@std/assert"
 import { type Deps, handle, modelSchema, type ProjectRow, type UserDb } from "./handler.ts"
 import { MockProvider } from "./mock-provider.ts"
-import { type GenerateRequest, type LLMProvider, ProviderError, readableError } from "./provider.ts"
+import {
+  type GenerateRequest,
+  type LLMProvider,
+  ProviderError,
+  quotaScopeFrom,
+  readableError,
+} from "./provider.ts"
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111"
 const ASSET_ID = "22222222-2222-4222-8222-222222222222"
@@ -231,6 +237,8 @@ Deno.test("429 with a long retry hint stops at once and reports retryAfter", asy
   const body = await res.json()
   assertEquals(body.error.code, "rate_limited")
   assertEquals(body.error.retryAfter, 30)
+  assertEquals(body.error.reason, "minute")
+  assertEquals(body.error.detail, "mock rate limit")
   // The mock hints 30 s, longer than the function waits, so it stops at once.
   assertEquals(f.sleeps, [])
   assertEquals(f.usage, [{ status: "rate_limited", task: "bug_report.polish" }])
@@ -341,6 +349,56 @@ Deno.test("both models overloaded ends in rate_limited", async () => {
   const res = await handle(polish(), f.deps)
   assertEquals(res.status, 429)
   assertEquals(f.sleeps, [1000, 1000]) // one retry each when a fallback exists
+  assertEquals((await res.json()).error.reason, "overloaded")
+})
+
+const GEMINI_DAILY_429 =
+  `got status: 429 . {"error":{"code":429,"message":"You exceeded your current quota.",` +
+  `"status":"RESOURCE_EXHAUSTED","details":[{"@type":"type.googleapis.com/google.rpc.QuotaFailure",` +
+  `"violations":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]}]}}`
+
+Deno.test("quotaScopeFrom reads the quota window from Gemini's 429 body", () => {
+  assertEquals(quotaScopeFrom(new Error(GEMINI_DAILY_429)), "daily")
+  assertEquals(
+    quotaScopeFrom(new Error(GEMINI_DAILY_429.replace("PerDay", "PerMinute"))),
+    "minute",
+  )
+  assertEquals(
+    quotaScopeFrom(new Error("Resource has been exhausted (e.g. check quota).")),
+    undefined,
+  )
+})
+
+Deno.test("a used-up daily quota is not retried on the same model and is reported as daily", async () => {
+  let calls = 0
+  const daily: LLMProvider = {
+    model: "m",
+    mock: false,
+    generate: () => {
+      calls++
+      return Promise.reject(
+        new ProviderError(readableError(new Error(GEMINI_DAILY_429)), 429, undefined, "daily"),
+      )
+    },
+  }
+  const f = fake({ provider: daily })
+  const res = await handle(polish(), f.deps)
+  assertEquals(res.status, 429)
+  assertEquals(calls, 1)
+  assertEquals(f.sleeps, [])
+  const body = await res.json()
+  assertEquals(body.error.reason, "daily")
+  assertEquals(body.error.detail, "You exceeded your current quota.")
+})
+
+Deno.test("a 429 without quota details is reported as an unknown limit", async () => {
+  const limited: LLMProvider = {
+    model: "m",
+    mock: false,
+    generate: () => Promise.reject(new ProviderError("Resource has been exhausted", 429)),
+  }
+  const res = await handle(polish(), fake({ provider: limited }).deps)
+  assertEquals((await res.json()).error.reason, "unknown")
 })
 
 Deno.test("a call timeout (504) also switches to the fallback", async () => {

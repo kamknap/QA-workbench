@@ -124,6 +124,22 @@ export const pl: Messages<typeof en> = {
   "errors.invalid_model_output":
     "Wynik nie miał oczekiwanego formatu, także po jednej automatycznej próbie.",
   "errors.invalid_model_output.title": "Model zwrócił niepoprawny wynik",
+  "errors.limit.daily":
+    "Dzienny limit Gemini dla tego modelu jest wyczerpany. Spróbuj jutro albo sprawdź zużycie w Google AI Studio.",
+  "errors.limit.daily.title": "Wyczerpany dzienny limit",
+  "errors.limit.detail": "Komunikat Gemini",
+  "errors.limit.minute":
+    "Gemini pozwala na kilka zapytań na minutę dla tego klucza. Odczekaj minutę i spróbuj ponownie.",
+  "errors.limit.minute.title": "Osiągnięto limit na minutę",
+  "errors.limit.overloaded":
+    "Oba modele są teraz zajęte. To problem po stronie Google, nie limit. Spróbuj za chwilę.",
+  "errors.limit.overloaded.title": "Gemini jest przeciążone",
+  "errors.limit.retryAfter": "Gemini prosi o odczekanie {seconds} s.",
+  "errors.limit.timeout": "Model odpowiadał zbyt długo. Spróbuj za chwilę.",
+  "errors.limit.timeout.title": "Gemini nie odpowiedziało na czas",
+  "errors.limit.unknown":
+    "Gemini odrzuciło zapytanie z powodu limitu, ale nie podało którego. Odczekaj minutę i spróbuj jeszcze raz. Jeśli to się powtarza, sprawdź zużycie w Google AI Studio.",
+  "errors.limit.unknown.title": "Osiągnięto limit Gemini",
   "errors.local_limit":
     "Aplikacja pozwala na {perMinute} wywołań AI na minutę i {perDay} na 24 godziny. Odczekaj chwilę i spróbuj ponownie.",
   "errors.local_limit.title": "Osiągnięto lokalny limit bezpieczeństwa",

@@ -121,6 +121,22 @@ export const en = {
   "errors.invalid_model_output":
     "The output did not match the expected format, also after one automatic retry.",
   "errors.invalid_model_output.title": "The model returned an invalid result",
+  "errors.limit.daily":
+    "The daily Gemini quota for this model is used up. Try again tomorrow, or check usage in Google AI Studio.",
+  "errors.limit.daily.title": "Daily quota used up",
+  "errors.limit.detail": "Gemini's message",
+  "errors.limit.minute":
+    "Gemini allows only a few requests per minute on this key. Wait a minute and try again.",
+  "errors.limit.minute.title": "Per-minute limit reached",
+  "errors.limit.overloaded":
+    "Both models are busy right now. This is on Google's side, not a quota. Try again in a moment.",
+  "errors.limit.overloaded.title": "Gemini is overloaded",
+  "errors.limit.retryAfter": "Gemini asked to wait {seconds} s.",
+  "errors.limit.timeout": "The model took too long to answer. Try again in a moment.",
+  "errors.limit.timeout.title": "Gemini did not answer in time",
+  "errors.limit.unknown":
+    "Gemini refused the request because of a limit but did not say which one. Wait a minute and try once more. If it keeps happening, check usage in Google AI Studio.",
+  "errors.limit.unknown.title": "Gemini limit reached",
   "errors.local_limit":
     "The app allows {perMinute} AI calls per minute and {perDay} per 24 hours. Wait a moment and try again.",
   "errors.local_limit.title": "Local safety limit reached",
