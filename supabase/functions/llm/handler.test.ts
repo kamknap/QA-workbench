@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert"
 import { type Deps, handle, modelSchema, type ProjectRow, type UserDb } from "./handler.ts"
 import { MockProvider } from "./mock-provider.ts"
+import type { SelectedTestCase } from "./tasks/types.ts"
 import {
   type GenerateRequest,
   type LLMProvider,
@@ -40,6 +41,8 @@ function fake(opts: {
   requirements?: string[]
   /** Requirements by id, as the project holds them. */
   saved?: Record<string, { key: string; title: string; body: string }>
+  /** Test cases by id, as the project holds them. */
+  cases?: Record<string, SelectedTestCase>
 } = {}): Fake {
   const usage: Fake["usage"] = []
   const calls: GenerateRequest[] = []
@@ -59,6 +62,8 @@ function fake(opts: {
     requirementTitles: () => Promise.resolve(opts.requirements ?? []),
     requirementsByIds: (_p, ids) =>
       Promise.resolve(ids.flatMap((id) => (opts.saved?.[id] ? [opts.saved[id]] : []))),
+    testCasesByIds: (_p, ids) =>
+      Promise.resolve(ids.flatMap((id) => (opts.cases?.[id] ? [opts.cases[id]] : []))),
     downloadImage: () =>
       Promise.resolve({ mimeType: "image/png", bytes: new Uint8Array([1, 2, 3]) }),
     countCalls: (since) => {
@@ -700,4 +705,152 @@ Deno.test("readableError keeps only the message of a JSON error body", () => {
   )
   assertEquals(readableError(new Error("got status: 400 " + raw)).startsWith("The specified"), true)
   assertEquals(readableError(new Error("plain text")), "plain text")
+})
+
+// ---- codegen.generate ---------------------------------------------------------
+
+const TC1 = "a1b2c3d4-0000-4000-8000-000000000001"
+const TC2 = "a1b2c3d4-0000-4000-8000-000000000002"
+const cases: Record<string, SelectedTestCase> = {
+  [TC1]: {
+    key: "TC-001",
+    title: "Apply a valid discount code",
+    preconditions: "Cart has one item",
+    steps: [{ action: "Enter code", data: "SAVE10", expected: "Discount line is shown" }],
+  },
+  [TC2]: {
+    key: "TC-002",
+    title: "Reject an expired code",
+    preconditions: "",
+    steps: [{ action: "Enter code", data: "OLD", expected: "Error is shown" }],
+  },
+}
+const HTML =
+  '<form><input data-testid="code-input"><button data-testid="apply">Apply</button></form>'
+
+const codegenReq = (input: Record<string, unknown> = {}, outputLanguage = "en") =>
+  post({
+    task: "codegen.generate",
+    projectId: PROJECT_ID,
+    outputLanguage,
+    input: { testCaseIds: [TC1, TC2], target: "web", ...input },
+  })
+
+const codeAnswer = (
+  files: { path: string; content: string }[],
+  locatorWarnings: string[] = [],
+): LLMProvider => ({
+  model: "m",
+  mock: false,
+  generate: () =>
+    Promise.resolve({
+      json: { files, assumptions: [], locatorWarnings },
+      usage: { inputTokens: 1, outputTokens: 1 },
+    }),
+})
+
+const TEST_FILE = {
+  path: "tests/test_cart.py",
+  content: 'def test_a(page):\n    """TC-001: a"""\n\ndef test_b(page):\n    """TC-002: b"""\n',
+}
+
+Deno.test("codegen.generate without HTML: placeholders, a warning, one test per case", async () => {
+  const f = fake({ cases })
+  const res = await handle(codegenReq(), f.deps)
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  const paths = body.data.files.map((x: { path: string }) => x.path)
+  assert(paths.includes("tests/test_generated.py") && paths.includes("conftest.py"))
+  const code = body.data.files.map((x: { content: string }) => x.content).join("\n")
+  assert(code.includes("TC-001: Apply a valid discount code") && code.includes("TC-002"))
+  assert(code.includes("TODO_LOCATOR"))
+  assertEquals(body.data.locatorWarnings.length, 1)
+  const prompt = promptText(f.calls[0])
+  assert(prompt.includes('<input name="test_cases">\nTC-001: Apply a valid discount code'))
+  assert(prompt.includes("1. Enter code [data: SAVE10] -> expected: Discount line is shown"))
+  assert(f.calls[0].system.includes("No HTML was given"))
+})
+
+Deno.test("codegen.generate with HTML uses its test ids and adds no warning", async () => {
+  const f = fake({ cases })
+  const body = await (await handle(codegenReq({ structure: HTML }), f.deps)).json()
+  const page = body.data.files.find((x: { path: string }) => x.path === "pages/app_page.py")
+  assert(page.content.includes('get_by_test_id("code-input")'))
+  assertEquals(body.data.locatorWarnings, [])
+  assert(promptText(f.calls[0]).includes('<input name="html">\n<form>'))
+})
+
+Deno.test("codegen.generate writes assumptions in Polish for Polish output", async () => {
+  const body = await (await handle(codegenReq({}, "pl"), fake({ cases }).deps)).json()
+  assert(body.data.assumptions[0].startsWith("Każdy test"))
+})
+
+Deno.test("codegen.generate rejects a test case outside the project", async () => {
+  const f = fake({ cases: { [TC1]: cases[TC1]! } })
+  const res = await handle(codegenReq(), f.deps)
+  assertEquals(res.status, 400)
+  assertEquals(f.calls.length, 0)
+})
+
+Deno.test("codegen.generate needs test cases or a scenario, and only web for now", async () => {
+  const f = fake({ cases })
+  assertEquals((await handle(codegenReq({ testCaseIds: [] }), f.deps)).status, 400)
+  assertEquals((await handle(codegenReq({ target: "desktop" }), f.deps)).status, 400)
+  assertEquals((await handle(codegenReq({ baseUrl: "not a url" }), f.deps)).status, 400)
+  const ok = await handle(codegenReq({ testCaseIds: [], scenario: "Log in and log out" }), f.deps)
+  assertEquals(ok.status, 200)
+})
+
+Deno.test("codegen.generate retries when a test case has no test", async () => {
+  const f = fake({
+    cases,
+    provider: codeAnswer([{ path: "tests/test_cart.py", content: '"""TC-001"""\nTODO_LOCATOR' }], [
+      "w",
+    ]),
+  })
+  const res = await handle(codegenReq(), f.deps)
+  assertEquals((await res.json()).error.code, "invalid_model_output")
+  assertEquals(f.calls.length, 2)
+})
+
+Deno.test("codegen.generate retries when there is no HTML and no placeholder", async () => {
+  const f = fake({ cases, provider: codeAnswer([TEST_FILE], ["w"]) })
+  assertEquals(
+    (await (await handle(codegenReq(), f.deps)).json()).error.code,
+    "invalid_model_output",
+  )
+  assertEquals(f.calls.length, 2)
+})
+
+Deno.test("codegen.generate retries on a bad path and drops requirements.txt", async () => {
+  const withHtml = { structure: HTML }
+  const bad = fake({ cases, provider: codeAnswer([TEST_FILE, { path: "../x.py", content: "x" }]) })
+  assertEquals(
+    (await (await handle(codegenReq(withHtml), bad.deps)).json()).error.code,
+    "invalid_model_output",
+  )
+  const good = fake({
+    cases,
+    provider: codeAnswer([TEST_FILE, { path: "requirements.txt", content: "pytest" }]),
+  })
+  const body = await (await handle(codegenReq(withHtml), good.deps)).json()
+  assertEquals(body.data.files.map((x: { path: string }) => x.path), ["tests/test_cart.py"])
+})
+
+Deno.test("codegen.generate warns about test ids that are not in the HTML", async () => {
+  const file = { ...TEST_FILE, content: TEST_FILE.content + 'page.get_by_test_id("missing-id")\n' }
+  const f = fake({ cases, provider: codeAnswer([file]) })
+  const body = await (await handle(codegenReq({ structure: HTML }), f.deps)).json()
+  assertEquals(body.data.locatorWarnings, [
+    'data-testid "missing-id" is not in the HTML you pasted.',
+  ])
+})
+
+Deno.test("codegen.generate is refused for a confidential project", async () => {
+  const f = fake({ cases, projectRow: project({ is_confidential: true }) })
+  assertEquals(
+    (await (await handle(codegenReq(), f.deps)).json()).error.code,
+    "confidential_project",
+  )
+  assertEquals(f.calls.length, 0)
 })

@@ -16,6 +16,7 @@ import {
   type TaskName,
 } from "../_shared/tasks.ts"
 import type { ProjectContext } from "./prompt.ts"
+import type { SelectedTestCase } from "./tasks/types.ts"
 import { type LLMProvider, type Part, ProviderError, UnparseableOutputError } from "./provider.ts"
 import { RETRYABLE, withBackoff } from "./retry.ts"
 import { tasks } from "./tasks/index.ts"
@@ -42,6 +43,8 @@ export interface UserDb {
     projectId: string,
     ids: string[],
   ): Promise<{ key: string; title: string; body: string }[]>
+  /** Key, title, preconditions and steps of these test cases, only those in the project. */
+  testCasesByIds(projectId: string, ids: string[]): Promise<SelectedTestCase[]>
   downloadImage(path: string): Promise<{ mimeType: string; bytes: Uint8Array }>
   /** Calls recorded since `sinceIso`. */
   countCalls(sinceIso: string): Promise<number>
@@ -341,7 +344,15 @@ async function run(
   if (selected.length !== wanted.length) {
     throw new LlmFailure("bad_request", "A requirement was not found in this project.")
   }
-  const ctx = { input, project, outputLanguage, images, requirements, selected }
+  const wantedCases: string[] = project
+    // deno-lint-ignore no-explicit-any
+    ? [...new Set<string>((task as any).selectedTestCaseIds?.(input) ?? [])]
+    : []
+  const testCases = wantedCases.length > 0 ? await db.testCasesByIds(project!.id, wantedCases) : []
+  if (testCases.length !== wantedCases.length) {
+    throw new LlmFailure("bad_request", "A test case was not found in this project.")
+  }
+  const ctx = { input, project, outputLanguage, images, requirements, selected, testCases }
   // deno-lint-ignore no-explicit-any
   const built = (task as any).build(ctx)
   const parts: Part[] = [...built.parts]

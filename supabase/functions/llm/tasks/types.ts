@@ -15,6 +15,15 @@ export interface BuildContext<T extends TaskName> {
   requirements: string[]
   /** Requirements the input names by id (selectedRequirementIds), loaded through RLS. */
   selected: SelectedRequirement[]
+  /** Test cases the input names by id (selectedTestCaseIds), loaded through RLS. */
+  testCases: SelectedTestCase[]
+}
+
+export interface SelectedTestCase {
+  key: string
+  title: string
+  preconditions: string
+  steps: { action: string; data: string; expected: string }[]
 }
 
 export interface SelectedRequirement {
@@ -36,6 +45,8 @@ export interface TaskDefinition<T extends TaskName> {
   usesRequirements?: boolean
   /** Requirement ids in the input to load; a missing one rejects the request. */
   selectedRequirementIds?: (input: BuildContext<T>["input"]) => string[]
+  /** Test case ids in the input to load; a missing one rejects the request. */
+  selectedTestCaseIds?: (input: BuildContext<T>["input"]) => string[]
   build: (ctx: BuildContext<T>) => BuiltPrompt
   /**
    * Checks code can make after the schema passed (counts, keys from the input).

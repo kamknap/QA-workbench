@@ -1,4 +1,4 @@
-import { Download, FileCode2, FileSpreadsheet, FileText } from "lucide-react"
+import { Download, FileCode2, FileSpreadsheet, FileTerminal, FileText } from "lucide-react"
 import { toast } from "sonner"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { Button } from "@/components/ui/button"
@@ -15,15 +15,18 @@ import {
   testCasesToCsv,
   testCasesToGherkin,
   testCasesToMarkdown,
+  pytestFileName,
+  testCasesToPytest,
 } from "@/lib/exporters"
 import type { Requirement, TestCase } from "@/lib/schemas"
 
-type Format = "csv" | "feature" | "md"
+type Format = "csv" | "feature" | "md" | "py"
 
 const MIME: Record<Format, string> = {
   csv: "text/csv;charset=utf-8",
   feature: "text/plain;charset=utf-8",
   md: "text/markdown;charset=utf-8",
+  py: "text/x-python;charset=utf-8",
 }
 
 function download(text: string, fileName: string, format: Format) {
@@ -63,8 +66,11 @@ export function ExportMenu({
         ? testCasesToCsv(list, lang)
         : format === "feature"
           ? testCasesToGherkin(list, requirements, lang)
-          : testCasesToMarkdown(list, lang)
-    download(text, exportFileName(projectName, format), format)
+          : format === "py"
+            ? testCasesToPytest(list, lang)
+            : testCasesToMarkdown(list, lang)
+    const name = format === "py" ? pytestFileName(projectName) : exportFileName(projectName, format)
+    download(text, name, format)
     toast.success(tp("exp.done", list.length))
   }
 
@@ -89,6 +95,9 @@ export function ExportMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => run("md")} data-testid="export-markdown">
           <FileText /> {t("exp.markdown")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => run("py")} data-testid="export-pytest">
+          <FileTerminal /> {t("exp.pytest")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

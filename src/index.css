@@ -176,3 +176,29 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Syntax tokens in generated code (CodeView), from the theme palette. */
+.code-view .token.comment,
+.code-view .token.prolog {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.code-view .token.keyword,
+.code-view .token.boolean,
+.code-view .token.builtin {
+  color: var(--primary);
+}
+.code-view .token.string,
+.code-view .token.triple-quoted-string,
+.code-view .token.attr-value {
+  color: var(--ok);
+}
+.code-view .token.number,
+.code-view .token.decorator {
+  color: var(--sev-major);
+}
+.code-view .token.function,
+.code-view .token.class-name,
+.code-view .token.tag {
+  color: var(--sev-critical);
+}

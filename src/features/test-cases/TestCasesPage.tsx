@@ -1,7 +1,8 @@
-import { CheckCheck, ListChecks, Plus, Search, Trash2 } from "lucide-react"
+import { CheckCheck, Code2, ListChecks, Plus, Search, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
+import { MAX_CODEGEN_CASES } from "@shared/tasks.ts"
 import { useActiveProject } from "@/app/providers/active-project"
 import { NoProjectState } from "@/components/NoProjectState"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
@@ -43,6 +44,7 @@ export function TestCasesPage() {
   const setStatus = useSetTestCaseStatus(pid)
   const del = useDeleteTestCases(pid)
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const [filter, setFilter] = useState<
     Required<CoverageFilter> & { requirement: string; tag: string }
   >({
@@ -266,6 +268,22 @@ export function TestCasesPage() {
                 getText={() => testCasesToPlainText(selectedCases, out)}
                 data-testid="copy-selected-text"
               />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={selectedCases.length > MAX_CODEGEN_CASES}
+                title={
+                  selectedCases.length > MAX_CODEGEN_CASES
+                    ? t("tcl.generateCodeMax", { max: MAX_CODEGEN_CASES })
+                    : undefined
+                }
+                onClick={() =>
+                  navigate("/code", { state: { testCaseIds: selectedCases.map((c) => c.id) } })
+                }
+                data-testid="bulk-generate-code"
+              >
+                <Code2 /> {t("tcl.generateCode")}
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
