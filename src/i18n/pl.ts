@@ -98,7 +98,8 @@ export const pl: Messages<typeof en> = {
   "code.description":
     "Zamienia zapisane przypadki testowe i strukturę ekranu na kod pytest z page objectami: Playwright dla web i Electrona, pywinauto dla Windows, Appium dla Androida i iOS.",
   "code.downloadZip": "Pobierz ZIP",
-  "code.emptyBody": "Wybierz przypadki testowe albo wklej scenariusz, dodaj strukturę ekranu, aby dostać prawdziwe lokatory, i wygeneruj kod.",
+  "code.emptyBody":
+    "Wybierz przypadki testowe albo wklej scenariusz, dodaj strukturę ekranu, aby dostać prawdziwe lokatory, i wygeneruj kod.",
   "code.emptyTitle": "Brak kodu",
   "code.fileTabs": "Wygenerowane pliki",
   "code.files": {

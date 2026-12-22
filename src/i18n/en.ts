@@ -95,7 +95,8 @@ export const en = {
   "code.description":
     "Turns saved test cases and a screen's structure into pytest code with page objects: Playwright for web and Electron, pywinauto for Windows, Appium for Android and iOS.",
   "code.downloadZip": "Download ZIP",
-  "code.emptyBody": "Pick test cases or paste a scenario, add the screen's structure for real locators, then generate.",
+  "code.emptyBody":
+    "Pick test cases or paste a scenario, add the screen's structure for real locators, then generate.",
   "code.emptyTitle": "No code yet",
   "code.fileTabs": "Generated files",
   "code.files": { one: "{count} file", other: "{count} files" },
