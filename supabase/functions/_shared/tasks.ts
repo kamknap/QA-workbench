@@ -434,6 +434,57 @@ export const testDataOutputSchema = z.object({
 })
 export type TestDataResult = z.infer<typeof testDataOutputSchema>
 
+// ---- regression.select (SPEC 5.10) ---------------------------------------------
+
+/** Test cases sent to the model, newest first (owner's choice in the Stage 5 plan). */
+export const MAX_REGRESSION_CASES = 300
+/** Test cases the function loads, so cases linked to picked requirements are never cut. */
+export const LIBRARY_LOAD_LIMIT = 2000
+export const MAX_REGRESSION_SELECTED = 50
+export const MAX_CHANGE_TEXT = 10000
+
+export const regressionInputSchema = z.object({
+  /** Changelog, release notes or a description of the change. */
+  changeText: z.string().trim().min(1).max(MAX_CHANGE_TEXT),
+  /** Requirements the change touches; their linked test cases are always selected. */
+  requirementIds: z.array(z.uuid()).max(20).default([]),
+})
+
+export const riskSchema = z.enum(["high", "medium", "low"])
+export type Risk = z.infer<typeof riskSchema>
+
+export const regressionOutputSchema = z.object({
+  selected: z
+    .array(
+      z.object({
+        testCaseKey: z.string().regex(/^TC-[0-9]{3,}$/),
+        risk: riskSchema,
+        rationale: z.string().trim().min(1).max(300),
+        /** Set by code for cases linked to a picked requirement. */
+        linked: z.boolean().optional(),
+      }),
+    )
+    .max(MAX_REGRESSION_SELECTED + 20),
+  areas: z
+    .array(
+      z.object({
+        area: z.string().trim().min(1).max(120),
+        risk: riskSchema,
+        rationale: z.string().trim().min(1).max(300),
+      }),
+    )
+    .max(10),
+  untestedAreas: z
+    .array(
+      z.object({
+        area: z.string().trim().min(1).max(120),
+        suggestion: z.string().trim().min(1).max(400),
+      }),
+    )
+    .max(8),
+})
+export type RegressionResult = z.infer<typeof regressionOutputSchema>
+
 // ---- registry ---------------------------------------------------------------
 
 export const taskContracts = {
@@ -476,6 +527,11 @@ export const taskContracts = {
   "testdata.generate": {
     input: testDataInputSchema,
     output: testDataOutputSchema,
+    needsProject: true,
+  },
+  "regression.select": {
+    input: regressionInputSchema,
+    output: regressionOutputSchema,
     needsProject: true,
   },
 } as const

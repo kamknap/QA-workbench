@@ -100,8 +100,6 @@ export const moduleNav: NavItem[] = [
     labelKey: "nav.regression",
     to: "/regression",
     icon: Target,
-    stage: 5,
-    disabled: true,
     testId: "nav-regression",
   },
 ]

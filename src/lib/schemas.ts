@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { CodegenTarget, Framework } from "@shared/codegen.ts"
-import type { ApiSuiteResult, DebugAnalysis, HttpMethod } from "@shared/tasks.ts"
+import type { ApiSuiteResult, DebugAnalysis, HttpMethod, RegressionResult } from "@shared/tasks.ts"
 import type { DataRow, DesignedRow, FieldDef } from "@shared/testdata.ts"
 
 /**
@@ -221,6 +221,16 @@ export interface TestDataSetRecord {
   invalidRows: DesignedRow[]
   notes: string[]
   aiUsed: boolean
+  outputLanguage: "en" | "pl"
+  createdAt: string
+}
+
+export interface RegressionRunRecord {
+  id: string
+  projectId: string
+  changeText: string
+  requirementIds: string[]
+  result: RegressionResult
   outputLanguage: "en" | "pl"
   createdAt: string
 }

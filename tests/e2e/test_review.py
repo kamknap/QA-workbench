@@ -43,7 +43,13 @@ def test_review_pasted_text_and_save_as_requirement(page: Page, project: dict, u
     assert req["title"] == "Checkout should be fast and user-friendly."
     assert req["body"].startswith("As a customer I want to pay with a card.\n\nAcceptance criteria:\n- Given the user is signed in")
     assert req["body"].count("\n- ") == 2
-    review = user.select("requirement_reviews", f"project_id=eq.{project['id']}")[0]
+    # The review is linked to the new requirement by a separate request
+    # sent right after the toast, so wait for it instead of reading once.
+    for _ in range(20):
+        review = user.select("requirement_reviews", f"project_id=eq.{project['id']}")[0]
+        if review["requirement_id"]:
+            break
+        page.wait_for_timeout(250)
     assert review["requirement_id"] == req["id"]
     assert review["testability_score"] == 2
     assert review["input_text"] == STORY

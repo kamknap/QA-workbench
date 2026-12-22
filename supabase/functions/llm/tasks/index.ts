@@ -3,6 +3,7 @@ import { apiGenerate } from "./api-generate.ts"
 import { bugReportPolish } from "./bug-report-polish.ts"
 import { codegenGenerate } from "./codegen-generate.ts"
 import { debugAnalyze } from "./debug-analyze.ts"
+import { regressionSelect } from "./regression-select.ts"
 import { requirementsReview } from "./requirements-review.ts"
 import { requirementsSuggest } from "./requirements-suggest.ts"
 import { scenariosGenerate } from "./scenarios-generate.ts"
@@ -21,4 +22,5 @@ export const tasks: { [T in TaskName]: TaskDefinition<T> } = {
   "debug.analyze": debugAnalyze,
   "api.generate": apiGenerate,
   "testdata.generate": testdataGenerate,
+  "regression.select": regressionSelect,
 }

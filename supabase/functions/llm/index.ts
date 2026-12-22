@@ -86,6 +86,33 @@ const deps: Deps = {
         if (error) throw error
         return (data ?? []) as SelectedTestCase[]
       },
+      async testCaseLibrary(projectId, limit) {
+        const { data, error } = await sb
+          .from("test_cases")
+          .select("key, title, type, priority, tags, requirement_test_links(requirements(key))")
+          .eq("project_id", projectId)
+          .order("created_at", { ascending: false })
+          .limit(limit)
+        if (error) throw error
+        type Row = {
+          key: string
+          title: string
+          type: string
+          priority: string
+          tags: string[]
+          requirement_test_links: { requirements: { key: string } | null }[] | null
+        }
+        return ((data ?? []) as unknown as Row[]).map((r) => ({
+          key: r.key,
+          title: r.title,
+          type: r.type,
+          priority: r.priority,
+          tags: r.tags ?? [],
+          requirementKeys: (r.requirement_test_links ?? []).flatMap((l) =>
+            l.requirements ? [l.requirements.key] : []
+          ),
+        }))
+      },
       async downloadImage(path) {
         const { data, error } = await sb.storage.from(BUCKET).download(path)
         if (error || !data) throw error ?? new Error(`cannot download ${path}`)

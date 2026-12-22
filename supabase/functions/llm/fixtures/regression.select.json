@@ -1,0 +1,33 @@
+{
+  "en": {
+    "rationale": "Shares the changed flow: {words}.",
+    "smoke": "Smoke check of a nearby flow.",
+    "areas": [
+      {
+        "area": "Checkout",
+        "risk": "high",
+        "rationale": "The change modifies how the order total is computed."
+      }
+    ],
+    "untestedAreas": [
+      {
+        "area": "Refunds",
+        "suggestion": "Check that a refund uses the new total, including discounts."
+      }
+    ]
+  },
+  "pl": {
+    "rationale": "Dotyczy zmienionego przepływu: {words}.",
+    "smoke": "Szybkie sprawdzenie pobliskiego przepływu.",
+    "areas": [
+      {
+        "area": "Koszyk i płatność",
+        "risk": "high",
+        "rationale": "Zmiana modyfikuje sposób liczenia sumy zamówienia."
+      }
+    ],
+    "untestedAreas": [
+      { "area": "Zwroty", "suggestion": "Sprawdź, czy zwrot używa nowej sumy, także z rabatami." }
+    ]
+  }
+}

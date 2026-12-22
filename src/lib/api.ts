@@ -9,6 +9,7 @@ import {
   codeFileSchema,
   codegenOutputSchema,
   apiGenerateOutputSchema,
+  regressionOutputSchema,
   debugAnalyzeOutputSchema,
   httpMethodSchema,
   requirementReviewOutputSchema,
@@ -33,6 +34,7 @@ import {
   type Requirement,
   type ApiSuiteRecord,
   type DebugSessionRecord,
+  type RegressionRunRecord,
   type TestDataSetRecord,
   type GeneratedCodeRecord,
   type RequirementReviewRecord,
@@ -572,6 +574,50 @@ export const api = {
 
   deleteDebugSession: async (id: string): Promise<void> => {
     check(await supabase.from("debug_sessions").delete().eq("id", id))
+  },
+
+  // ---- regression runs ------------------------------------------------------
+  listRegressionRuns: async (projectId: string, limit = 20): Promise<RegressionRunRecord[]> =>
+    check(
+      await supabase
+        .from("regression_runs")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ).flatMap((r) => {
+      const result = regressionOutputSchema.safeParse(r.result)
+      if (!result.success) return []
+      return [
+        {
+          id: r.id,
+          projectId: r.project_id,
+          changeText: r.change_text,
+          requirementIds: r.requirement_ids,
+          result: result.data,
+          outputLanguage: r.output_language === "pl" ? ("pl" as const) : ("en" as const),
+          createdAt: r.created_at,
+        },
+      ]
+    }),
+
+  saveRegressionRun: async (v: Omit<RegressionRunRecord, "id" | "createdAt">): Promise<string> =>
+    check<{ id: string }>(
+      await supabase
+        .from("regression_runs")
+        .insert({
+          project_id: v.projectId,
+          change_text: v.changeText,
+          requirement_ids: v.requirementIds,
+          result: v.result,
+          output_language: v.outputLanguage,
+        })
+        .select("id")
+        .single(),
+    ).id,
+
+  deleteRegressionRun: async (id: string): Promise<void> => {
+    check(await supabase.from("regression_runs").delete().eq("id", id))
   },
 
   // ---- test data sets -------------------------------------------------------

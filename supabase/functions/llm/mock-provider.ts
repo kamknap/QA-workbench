@@ -9,6 +9,7 @@ import codegen from "./fixtures/codegen.generate.json" with { type: "json" }
 import debug from "./fixtures/debug.analyze.json" with { type: "json" }
 import apiGen from "./fixtures/api.generate.json" with { type: "json" }
 import testdataFx from "./fixtures/testdata.generate.json" with { type: "json" }
+import regressionFx from "./fixtures/regression.select.json" with { type: "json" }
 import { simpleRows } from "../_shared/testdata.ts"
 import { testDataInputSchema } from "../_shared/tasks.ts"
 
@@ -37,6 +38,9 @@ import { testDataInputSchema } from "../_shared/tasks.ts"
  * testdata.generate builds the asked number of valid rows with the shared
  * code-only generator from the fields in the prompt's JSON block;
  * "#badrows" makes every email row use a real-looking domain.
+ * regression.select picks the listed test cases whose titles share words of
+ * four or more letters with the change (two or more: high, one: medium), or
+ * the first two as low when none do; "#badkey" adds an unknown key.
  */
 const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "system.ping": { en: ping, pl: ping },
@@ -48,6 +52,7 @@ const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "debug.analyze": { en: debug.en, pl: debug.pl },
   "api.generate": apiGen,
   "testdata.generate": testdataFx,
+  "regression.select": regressionFx,
 }
 
 function mockSuggestions(prompt: string, lang: "en" | "pl") {
@@ -190,6 +195,34 @@ function mockTestData(prompt: string, lang: "en" | "pl") {
     })
   }
   return { rows, notes: testdataFx[lang].notes }
+}
+
+function mockRegression(prompt: string, lang: "en" | "pl") {
+  const f = regressionFx[lang]
+  const change = inputOf(prompt, "change")
+  const words = new Set(change.toLowerCase().match(/\p{L}{4,}/gu) ?? [])
+  const cases = inputOf(prompt, "test_cases").split("\n").flatMap((line) => {
+    const [key, title] = line.split(" | ")
+    return key && /^TC-\d+$/.test(key) ? [{ key, title: title ?? "" }] : []
+  })
+  const scored = cases.map((c) => ({
+    ...c,
+    hits: [...new Set(c.title.toLowerCase().match(/\p{L}{4,}/gu) ?? [])].filter((w) =>
+      words.has(w)
+    ),
+  }))
+  const hits = scored.filter((c) => c.hits.length > 0)
+  const selected = hits.length > 0
+    ? hits.map((c) => ({
+      testCaseKey: c.key,
+      risk: c.hits.length >= 2 ? "high" : "medium",
+      rationale: f.rationale.replace("{words}", c.hits.join(", ")),
+    }))
+    : cases.slice(0, 2).map((c) => ({ testCaseKey: c.key, risk: "low", rationale: f.smoke }))
+  if (change.includes("#badkey")) {
+    selected.push({ testCaseKey: "TC-999", risk: "low", rationale: f.smoke })
+  }
+  return { selected, areas: f.areas, untestedAreas: f.untestedAreas }
 }
 
 type MockTarget = "web" | "electron" | "windows" | "android" | "ios"
@@ -440,6 +473,8 @@ export class MockProvider implements LLMProvider {
       ? mockApi(text, req.meta.outputLanguage)
       : req.meta.task === "testdata.generate"
       ? mockTestData(text, req.meta.outputLanguage)
+      : req.meta.task === "regression.select"
+      ? mockRegression(text, req.meta.outputLanguage)
       : req.meta.task === "codegen.generate"
       ? mockCodegen(text, req.meta.outputLanguage)
       : req.meta.task === "scenarios.generate"

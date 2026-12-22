@@ -23,6 +23,7 @@ export const qk = {
   debugSessions: (pid: string) => ["debug-sessions", pid] as const,
   apiSuites: (pid: string) => ["api-suites", pid] as const,
   testDataSets: (pid: string) => ["test-data-sets", pid] as const,
+  regressionRuns: (pid: string) => ["regression-runs", pid] as const,
   reviewScores: (pid: string) => ["review-scores", pid] as const,
   usage: ["usage"] as const,
 }
@@ -64,6 +65,7 @@ export function useDeleteProject() {
       qc.removeQueries({ queryKey: qk.debugSessions(id) })
       qc.removeQueries({ queryKey: qk.apiSuites(id) })
       qc.removeQueries({ queryKey: qk.testDataSets(id) })
+      qc.removeQueries({ queryKey: qk.regressionRuns(id) })
       qc.removeQueries({ queryKey: qk.reviewScores(id) })
       return qc.invalidateQueries({ queryKey: qk.projects })
     },
@@ -376,5 +378,28 @@ export function useDeleteTestDataSet(pid: string) {
   return useMutation({
     mutationFn: api.deleteTestDataSet,
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.testDataSets(pid) }),
+  })
+}
+
+export const useRegressionRuns = (pid: string) =>
+  useQuery({
+    queryKey: qk.regressionRuns(pid),
+    queryFn: () => api.listRegressionRuns(pid),
+    enabled: !!pid,
+  })
+
+export function useSaveRegressionRun(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.saveRegressionRun,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.regressionRuns(pid) }),
+  })
+}
+
+export function useDeleteRegressionRun(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.deleteRegressionRun,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.regressionRuns(pid) }),
   })
 }

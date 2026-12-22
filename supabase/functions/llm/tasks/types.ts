@@ -17,6 +17,17 @@ export interface BuildContext<T extends TaskName> {
   selected: SelectedRequirement[]
   /** Test cases the input names by id (selectedTestCaseIds), loaded through RLS. */
   testCases: SelectedTestCase[]
+  /** The project's test cases, newest first, for tasks with usesTestCaseLibrary. */
+  library: LibraryCase[]
+}
+
+export interface LibraryCase {
+  key: string
+  title: string
+  type: string
+  priority: string
+  tags: string[]
+  requirementKeys: string[]
 }
 
 export interface SelectedTestCase {
@@ -43,6 +54,8 @@ export interface TaskDefinition<T extends TaskName> {
   name: T
   /** Load the project's requirement titles through RLS before building the prompt. */
   usesRequirements?: boolean
+  /** Load the project's test cases (up to LIBRARY_LOAD_LIMIT) through RLS. */
+  usesTestCaseLibrary?: boolean
   /** Requirement ids in the input to load; a missing one rejects the request. */
   selectedRequirementIds?: (input: BuildContext<T>["input"]) => string[]
   /** Test case ids in the input to load; a missing one rejects the request. */
