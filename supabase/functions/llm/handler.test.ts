@@ -777,7 +777,7 @@ Deno.test("codegen.generate with HTML uses its test ids and adds no warning", as
   const page = body.data.files.find((x: { path: string }) => x.path === "pages/app_page.py")
   assert(page.content.includes('get_by_test_id("code-input")'))
   assertEquals(body.data.locatorWarnings, [])
-  assert(promptText(f.calls[0]).includes('<input name="html">\n<form>'))
+  assert(promptText(f.calls[0]).includes('<input name="structure">\n<form>'))
 })
 
 Deno.test("codegen.generate writes assumptions in Polish for Polish output", async () => {
@@ -842,7 +842,7 @@ Deno.test("codegen.generate warns about test ids that are not in the HTML", asyn
   const f = fake({ cases, provider: codeAnswer([file]) })
   const body = await (await handle(codegenReq({ structure: HTML }), f.deps)).json()
   assertEquals(body.data.locatorWarnings, [
-    'data-testid "missing-id" is not in the HTML you pasted.',
+    'data-testid "missing-id" is not in the structure you pasted.',
   ])
 })
 
@@ -852,5 +852,84 @@ Deno.test("codegen.generate is refused for a confidential project", async () => 
     (await (await handle(codegenReq(), f.deps)).json()).error.code,
     "confidential_project",
   )
+  assertEquals(f.calls.length, 0)
+})
+
+const WINDOWS_DUMP = `Dialog - 'Checkout'    (L0, T0, R800, B600)
+   | Edit - ''    (L10, T10, R200, B30)
+   | ['Edit', 'CodeEdit']
+   | child_window(auto_id="CodeBox", control_type="Edit")
+   | Button - 'Apply'    (L210, T10, R300, B30)
+   | child_window(title="Apply", auto_id="ApplyButton", control_type="Button")`
+
+const ANDROID_XML =
+  '<hierarchy><android.widget.EditText resource-id="com.shop:id/code" content-desc="Code"/><android.widget.Button content-desc="Apply"/></hierarchy>'
+
+Deno.test("codegen.generate for Windows uses pywinauto and AutomationIds from the dump", async () => {
+  const f = fake({ cases })
+  const res = await handle(
+    codegenReq({ target: "windows", structure: WINDOWS_DUMP, app: "C:\\Shop\\shop.exe" }),
+    f.deps,
+  )
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  const code = body.data.files.map((x: { content: string }) => x.content).join("\n")
+  assert(code.includes('auto_id="CodeBox"') && code.includes('Application(backend="uia")'))
+  assertEquals(body.data.locatorWarnings, [])
+  assert(f.calls[0].system.includes("pywinauto"))
+  assert(f.calls[0].system.includes('"C:\\\\Shop\\\\shop.exe"'))
+})
+
+Deno.test("codegen.generate for Electron drives the app over CDP", async () => {
+  const f = fake({ cases })
+  const body = await (await handle(codegenReq({ target: "electron", structure: HTML }), f.deps))
+    .json()
+  assert(f.calls[0].system.includes("connect_over_cdp"))
+  const conftest = body.data.files.find((x: { path: string }) => x.path === "conftest.py")
+  assert(conftest.content.includes("connect_over_cdp"))
+})
+
+Deno.test("codegen.generate for Android and iOS uses Appium options", async () => {
+  const f = fake({ cases })
+  const android = await (await handle(
+    codegenReq({ target: "android", structure: ANDROID_XML, app: "com.shop/.Main" }),
+    f.deps,
+  )).json()
+  assert(f.calls[0].system.includes("UiAutomator2Options"))
+  const code = android.data.files.map((x: { content: string }) => x.content).join("\n")
+  assert(code.includes('(AppiumBy.ACCESSIBILITY_ID, "com.shop:id/code")'))
+  assertEquals(android.data.locatorWarnings, [])
+  const ios = await (await handle(codegenReq({ target: "ios" }), f.deps)).json()
+  assert(f.calls[1].system.includes("XCUITestOptions"))
+  assertEquals(ios.data.locatorWarnings.length, 1)
+})
+
+Deno.test("codegen.generate warns about AutomationIds and accessibility ids not in the structure", async () => {
+  const win = { ...TEST_FILE, content: TEST_FILE.content + 'w.child_window(auto_id="Ghost")\n' }
+  const f = fake({ cases, provider: codeAnswer([win]) })
+  const body = await (await handle(
+    codegenReq({ target: "windows", structure: WINDOWS_DUMP }, "pl"),
+    f.deps,
+  )).json()
+  assertEquals(body.data.locatorWarnings, [
+    'AutomationId "Ghost" nie występuje we wklejonej strukturze.',
+  ])
+  const mob = {
+    ...TEST_FILE,
+    content: TEST_FILE.content + 'X = (AppiumBy.ID, "com.shop:id/nope")\n',
+  }
+  const g = fake({ cases, provider: codeAnswer([mob]) })
+  const body2 =
+    await (await handle(codegenReq({ target: "android", structure: ANDROID_XML }), g.deps))
+      .json()
+  assertEquals(body2.data.locatorWarnings, [
+    'accessibility id / resource-id "com.shop:id/nope" is not in the structure you pasted.',
+  ])
+})
+
+Deno.test("codegen.generate rejects an unknown target", async () => {
+  const f = fake({ cases })
+  const res = await handle(codegenReq({ target: "symbian" }), f.deps)
+  assertEquals(res.status, 400)
   assertEquals(f.calls.length, 0)
 })

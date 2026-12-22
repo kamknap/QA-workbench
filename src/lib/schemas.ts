@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { CodegenTarget, Framework } from "@shared/codegen.ts"
 
 /**
  * Domain schemas. In Stage 0 they validate the mock data; from Stage 1 they are
@@ -164,8 +165,9 @@ export interface GeneratedCodeRecord {
   projectId: string
   testCaseIds: string[]
   scenarioText: string
-  platform: "web" | "desktop" | "mobile"
-  framework: "playwright" | "pywinauto" | "appium"
+  target: CodegenTarget
+  platform: Platform
+  framework: Framework
   structureText: string
   /** Files as saved, requirements.txt included. */
   files: { path: string; content: string }[]

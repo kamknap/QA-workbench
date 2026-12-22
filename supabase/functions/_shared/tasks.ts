@@ -5,6 +5,7 @@
  * again before rendering it.
  */
 import { z } from "zod"
+import { CODEGEN_TARGETS, type CodegenTarget } from "./codegen.ts"
 
 export const outputLanguageSchema = z.enum(["en", "pl"])
 export type OutputLanguage = z.infer<typeof outputLanguageSchema>
@@ -242,9 +243,8 @@ export type RequirementReview = z.infer<typeof requirementReviewOutputSchema>
 
 export const MAX_CODEGEN_CASES = 5
 export const MAX_STRUCTURE = 30000
-/** Stage 4A: web only (Playwright Python); desktop and mobile come in 4B. */
-export const codegenTargetSchema = z.enum(["web"])
-export type CodegenTarget = z.infer<typeof codegenTargetSchema>
+export const codegenTargetSchema = z.enum(CODEGEN_TARGETS)
+export type { CodegenTarget }
 
 export const codegenInputSchema = z
   .object({
@@ -253,10 +253,19 @@ export const codegenInputSchema = z
     /** Free scenario text, when no saved test case is picked. */
     scenario: z.string().trim().max(8000).default(""),
     target: codegenTargetSchema,
-    /** HTML/DOM snippet (web), already cleaned by the client. */
+    /**
+     * The screen's structure: HTML (web, Electron; cleaned by the client), a
+     * pywinauto print_control_identifiers() dump or Accessibility Insights export
+     * (Windows), Appium page source XML (Android, iOS).
+     */
     structure: z.string().trim().max(MAX_STRUCTURE).default(""),
-    /** Where the app runs, written into conftest.py; may be empty. */
+    /** Web: where the app runs, written into conftest.py; may be empty. */
     baseUrl: z.union([z.literal(""), z.url().max(500)]).default(""),
+    /**
+     * Desktop and mobile: the app to start (executable path, Android package and
+     * activity, iOS bundle id), written into conftest.py; may be empty.
+     */
+    app: z.string().trim().max(500).default(""),
   })
   .strict()
   .refine((i) => i.testCaseIds.length > 0 || i.scenario !== "", {

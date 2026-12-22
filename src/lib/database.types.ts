@@ -143,6 +143,7 @@ export type Database = {
           result: NonNullable<Json>
           scenario_text: string
           structure_text: string
+          target: string
           test_case_ids: string[]
           updated_at: string
         }
@@ -159,6 +160,7 @@ export type Database = {
           result: NonNullable<Json>
           scenario_text?: string
           structure_text?: string
+          target: string
           test_case_ids?: string[]
           updated_at?: string
         }
@@ -174,6 +176,7 @@ export type Database = {
           result?: NonNullable<Json>
           scenario_text?: string
           structure_text?: string
+          target?: string
           test_case_ids?: string[]
           updated_at?: string
         }

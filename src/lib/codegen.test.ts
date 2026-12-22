@@ -1,7 +1,14 @@
 import { strFromU8, unzipSync } from "fflate"
 import { describe, expect, it } from "vitest"
-import { pathProblems, unknownTestIds, usedTestIds } from "@shared/codegen.ts"
-import { cleanHtml, requirementsTxt, withRequirements, zipFiles } from "./codegen"
+import { defaultTarget, pathProblems, TARGET_INFO, unknownIds, usedIds } from "@shared/codegen.ts"
+import {
+  cleanHtml,
+  isHtmlTarget,
+  requirementsTxt,
+  runSteps,
+  withRequirements,
+  zipFiles,
+} from "./codegen"
 
 describe("requirements and file set", () => {
   it("pins the Playwright stack", () => {
@@ -72,10 +79,32 @@ describe("shared code checks", () => {
 
   it("finds test ids and the ones missing from the HTML", () => {
     const code = `page.get_by_test_id("apply")\npage.get_by_test_id('code-input')\npage.get_by_test_id("apply")`
-    expect(usedTestIds(code)).toEqual(["apply", "code-input"])
+    expect(usedIds(code)).toEqual(["apply", "code-input"])
+    expect(unknownIds([{ path: "x.py", content: code }], '<button data-testid="apply">')).toEqual([
+      "code-input",
+    ])
+  })
+
+  it("finds AutomationIds (pywinauto) and accessibility ids / resource-ids (Appium)", () => {
+    const win = `w.child_window(auto_id="SaveButton", control_type="Button")\nw.child_window(auto_id = 'Name')`
+    expect(usedIds(win, "pywinauto")).toEqual(["SaveButton", "Name"])
+    expect(usedIds(win, "playwright")).toEqual([])
+    const mob = `A = (AppiumBy.ACCESSIBILITY_ID, "Log in")\nB = (AppiumBy.ID, 'com.shop:id/code')\nC = (AppiumBy.XPATH, "//x")`
+    expect(usedIds(mob, "appium")).toEqual(["Log in", "com.shop:id/code"])
     expect(
-      unknownTestIds([{ path: "x.py", content: code }], '<button data-testid="apply">'),
-    ).toEqual(["code-input"])
+      unknownIds([{ path: "x.py", content: mob }], '<node content-desc="Log in"/>', "appium"),
+    ).toEqual(["com.shop:id/code"])
+  })
+
+  it("maps targets to platform and framework, and platforms to a default target", () => {
+    expect(TARGET_INFO.electron).toEqual({ platform: "desktop", framework: "playwright" })
+    expect(TARGET_INFO.windows).toEqual({ platform: "desktop", framework: "pywinauto" })
+    expect(TARGET_INFO.ios).toEqual({ platform: "mobile", framework: "appium" })
+    expect([defaultTarget("web"), defaultTarget("desktop"), defaultTarget("mobile")]).toEqual([
+      "web",
+      "windows",
+      "android",
+    ])
   })
 })
 
@@ -111,5 +140,21 @@ describe("cleanHtml", () => {
       expect(out).not.toContain(gone)
     }
     expect(out.length).toBeLessThan(html.length)
+  })
+})
+
+describe("runSteps", () => {
+  it("names the tools each target needs", () => {
+    expect(runSteps("web")).toContain("playwright install chromium")
+    expect(runSteps("electron")).not.toContain("playwright install")
+    expect(runSteps("windows")).toContain("APP_PATH")
+    expect(runSteps("android")).toContain("appium driver install uiautomator2")
+    expect(runSteps("ios")).toContain("appium driver install xcuitest")
+  })
+
+  it("cleans only HTML structures", () => {
+    expect(
+      ["web", "electron", "windows", "android", "ios"].map((x) => isHtmlTarget(x as never)),
+    ).toEqual([true, true, false, false, false])
   })
 })

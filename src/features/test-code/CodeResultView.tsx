@@ -1,19 +1,13 @@
 import { Download } from "lucide-react"
 import { useState } from "react"
-import type { CodeFile } from "@shared/codegen.ts"
+import type { CodeFile, CodegenTarget } from "@shared/codegen.ts"
 import { useI18n } from "@/app/providers/language"
 import { CopyButton } from "@/components/CopyButton"
 import { Panel } from "@/components/ModuleLayout"
 import { Button } from "@/components/ui/button"
-import { zipFiles } from "@/lib/codegen"
+import { runSteps, zipFiles } from "@/lib/codegen"
 import { cn } from "@/lib/utils"
 import { CodeView } from "./CodeView"
-
-const RUN_STEPS = [
-  "pip install -r requirements.txt",
-  "playwright install chromium",
-  "BASE_URL=https://your-app.example pytest",
-].join("\n")
 
 function downloadZip(files: CodeFile[], root: string) {
   const bytes = zipFiles(files, root)
@@ -32,13 +26,16 @@ export function CodeResultView({
   files,
   assumptions,
   locatorWarnings,
+  target,
   zipName,
 }: {
   files: CodeFile[]
   assumptions: string[]
   locatorWarnings: string[]
+  target: CodegenTarget
   zipName: string
 }) {
+  const steps = runSteps(target)
   const { t, tp } = useI18n()
   const firstTest = files.find((f) => f.path.includes("test_")) ?? files[0]!
   const [tab, setTab] = useState(firstTest.path)
@@ -136,10 +133,13 @@ export function CodeResultView({
       <Panel
         surface="raised"
         title={t("code.howToRun")}
-        actions={<CopyButton label={t("code.copyFile")} getText={() => RUN_STEPS} />}
+        actions={<CopyButton label={t("code.copyFile")} getText={() => steps} />}
       >
-        <pre className="overflow-x-auto rounded-xl bg-field p-3 font-mono text-[12.5px] ring-1 ring-input">
-          {RUN_STEPS}
+        <pre
+          className="overflow-x-auto rounded-xl bg-field p-3 font-mono text-[12.5px] ring-1 ring-input"
+          data-testid="code-run-steps"
+        >
+          {steps}
         </pre>
       </Panel>
     </div>

@@ -1,4 +1,4 @@
-"""Test Code Generator (SPEC 5.6, web) and the pytest skeleton export, LLM in mock mode."""
+"""Test Code Generator (SPEC 5.6: web, desktop, mobile) and the pytest skeleton export, LLM in mock mode."""
 
 import ast
 import uuid
@@ -176,8 +176,8 @@ def test_generated_code_is_private_and_cases_stay_in_project(
     result = {"assumptions": [], "locatorWarnings": []}
     mine = user.insert(
         "generated_code",
-        {"project_id": project["id"], "scenario_text": "x", "platform": "web", "framework": "playwright",
-         "files": files, "result": result},
+        {"project_id": project["id"], "scenario_text": "x", "target": "web", "platform": "web",
+         "framework": "playwright", "files": files, "result": result},
     )
     assert other_user.select("generated_code", f"id=eq.{mine['id']}") == []
     theirs = other_user.insert("projects", {"name": f"E2E other {uuid.uuid4().hex[:6]}"})
@@ -188,9 +188,129 @@ def test_generated_code_is_private_and_cases_stay_in_project(
         res = user.rest(
             "POST",
             "generated_code",
-            data={"project_id": project["id"], "test_case_ids": [their_tc["id"]], "platform": "web",
-                  "framework": "playwright", "files": files, "result": result},
+            data={"project_id": project["id"], "test_case_ids": [their_tc["id"]], "target": "web",
+                  "platform": "web", "framework": "playwright", "files": files, "result": result},
         )
         assert res.status == 403, res.text()
     finally:
         other_user.delete_project(theirs["id"])
+
+
+WINDOWS_DUMP = """Dialog - 'Checkout'    (L0, T0, R800, B600)
+   | Edit - ''    (L10, T10, R200, B30)
+   | child_window(auto_id="CodeBox", control_type="Edit")
+   | Button - 'Apply'    (L210, T10, R300, B30)
+   | child_window(title="Apply", auto_id="ApplyButton", control_type="Button")"""
+
+ANDROID_XML = """<hierarchy>
+  <android.widget.EditText resource-id="com.shop:id/code" content-desc="Discount code"/>
+  <android.widget.Button content-desc="Apply"/>
+</hierarchy>"""
+
+
+def pick_target(page: Page, target: str) -> None:
+    page.get_by_test_id("code-target").click()
+    page.get_by_test_id(f"code-target-{target}").click()
+
+
+def saved_code(user: SupabaseUser, project: dict) -> list[dict]:
+    return user.select("generated_code", f"project_id=eq.{project['id']}&order=created_at.desc")
+
+
+def assert_python_parses(record: dict) -> None:
+    for f in record["files"]:
+        if f["path"].endswith(".py"):
+            ast.parse(f["content"], filename=f["path"])
+
+
+def test_desktop_project_generates_pywinauto_code(page: Page, user: SupabaseUser) -> None:
+    desktop = user.insert("projects", {"name": f"E2E desktop {uuid.uuid4().hex[:6]}", "platform": "desktop"})
+    try:
+        add_tc(user, desktop, "TC-001", "Apply a valid discount code")
+        page.add_init_script(f"localStorage.setItem('qaw.activeProjectId', '{desktop['id']}')")
+        page.add_init_script("localStorage.setItem('qaw.uiLanguage', 'en')")
+        page.goto("/code")
+        # The project's platform picks the first desktop target; the app field replaces the URL.
+        expect(page.get_by_test_id("code-target")).to_have_text("Windows · pywinauto")
+        expect(page.get_by_test_id("code-base-url")).to_have_count(0)
+        expect(page.get_by_label("Control identifiers (optional)")).to_be_visible()
+        page.get_by_test_id("code-pick-TC-001").check()
+        page.get_by_test_id("code-html").fill(WINDOWS_DUMP)
+        expect(page.get_by_test_id("code-html-hint")).to_have_text(f"{len(WINDOWS_DUMP)} of 30000 characters.")
+        page.get_by_test_id("code-app").fill(r"C:\Shop\shop.exe")
+        generate(page)
+
+        page.get_by_test_id("file-tab-pages/main_window.py").click()
+        expect(page.get_by_test_id("code-view")).to_contain_text('auto_id="CodeBox"')
+        expect(page.get_by_test_id("locator-warnings")).to_have_count(0)
+        expect(page.get_by_test_id("code-run-steps")).to_contain_text("APP_PATH")
+        record = saved_code(user, desktop)[0]
+        assert (record["target"], record["platform"], record["framework"]) == ("windows", "desktop", "pywinauto")
+        reqs = next(f["content"] for f in record["files"] if f["path"] == "requirements.txt")
+        assert "pywinauto>=0.6.9" in reqs
+        assert_python_parses(record)
+    finally:
+        user.delete_project(desktop["id"])
+
+
+def test_mobile_targets_use_appium_and_reopen_with_their_run_steps(
+    page: Page, project: dict, user: SupabaseUser
+) -> None:
+    page.goto("/code")
+    expect(page.get_by_test_id("code-target")).to_have_text("Web · Playwright")
+    page.get_by_role("tab", name="Scenario text").click()
+    page.get_by_test_id("code-scenario").fill("Open the cart\nApply SAVE10\nThe discount line is shown")
+
+    pick_target(page, "android")
+    expect(page.get_by_label("Page source XML (optional)")).to_be_visible()
+    page.get_by_test_id("code-html").fill(ANDROID_XML)
+    page.get_by_test_id("code-app").fill("com.shop/.MainActivity")
+    generate(page)
+    page.get_by_test_id("file-tab-conftest.py").click()
+    expect(page.get_by_test_id("code-view")).to_contain_text("UiAutomator2Options")
+    expect(page.get_by_test_id("code-run-steps")).to_contain_text("appium driver install uiautomator2")
+
+    pick_target(page, "ios")
+    page.get_by_test_id("code-html").fill("")
+    generate(page)
+    expect(page.get_by_test_id("locator-warnings")).to_contain_text("TODO_LOCATOR")
+    expect(page.get_by_test_id("code-run-steps")).to_contain_text("appium driver install xcuitest")
+
+    ios, android = saved_code(user, project)
+    assert (android["target"], android["platform"], android["framework"]) == ("android", "mobile", "appium")
+    ios_reqs = next(f["content"] for f in ios["files"] if f["path"] == "requirements.txt")
+    assert ios["target"] == "ios" and "Appium-Python-Client>=6.7" in ios_reqs
+    assert_python_parses(android)
+    assert_python_parses(ios)
+
+    # Reopening the Android generation brings back its own run steps.
+    page.get_by_test_id("code-history-item").nth(1).get_by_role("button").first.click()
+    expect(page.get_by_test_id("code-run-steps")).to_contain_text("uiautomator2")
+
+
+def test_electron_target_cleans_html_and_connects_over_cdp(page: Page, project: dict, user: SupabaseUser) -> None:
+    add_tc(user, project, "TC-001", "Apply a valid discount code")
+    page.goto("/code")
+    pick_target(page, "electron")
+    expect(page.get_by_label("Window HTML (optional)")).to_be_visible()
+    page.get_by_test_id("code-pick-TC-001").check()
+    page.get_by_test_id("code-html").fill(HTML)
+    expect(page.get_by_test_id("code-html-hint")).to_contain_text(f"of {len(HTML)} characters are sent")
+    generate(page)
+    page.get_by_test_id("file-tab-conftest.py").click()
+    expect(page.get_by_test_id("code-view")).to_contain_text("connect_over_cdp")
+    record = saved_code(user, project)[0]
+    assert (record["target"], record["platform"], record["framework"]) == ("electron", "desktop", "playwright")
+    assert "<script>" not in record["structure_text"]
+    assert_python_parses(record)
+
+
+def test_target_must_match_platform_and_framework(user: SupabaseUser, project: dict) -> None:
+    res = user.rest(
+        "POST",
+        "generated_code",
+        data={"project_id": project["id"], "scenario_text": "x", "target": "windows", "platform": "mobile",
+              "framework": "appium", "files": [{"path": "tests/test_a.py", "content": "x"}],
+              "result": {"assumptions": [], "locatorWarnings": []}},
+    )
+    assert res.status == 400, res.text()

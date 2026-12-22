@@ -1,15 +1,9 @@
 /**
  * Test Code Generator helpers (SPEC 5.6) that need no AI: requirements.txt,
- * the full file set, ZIP download and HTML cleanup before sending.
+ * the full file set, ZIP download, HTML cleanup before sending and how to run.
  */
 import { strToU8, zipSync } from "fflate"
-import type { CodeFile } from "@shared/codegen.ts"
-import type { CodegenTarget } from "@shared/tasks.ts"
-
-export type Framework = "playwright" | "pywinauto" | "appium"
-
-export const frameworkOf = (target: CodegenTarget): Framework =>
-  ({ web: "playwright" as const })[target]
+import type { CodeFile, CodegenTarget, Framework } from "@shared/codegen.ts"
 
 /**
  * Minimum versions checked on PyPI on 2026-12-22: pytest 9.2, pytest-playwright 0.10,
@@ -70,4 +64,37 @@ export function cleanHtml(html: string): string {
     }
   })
   return body.innerHTML.replace(/\n\s*\n+/g, "\n").trim()
+}
+
+/** Structure inputs that are HTML and get cleaned before sending. */
+export const isHtmlTarget = (target: CodegenTarget) => target === "web" || target === "electron"
+
+/** Commands to run the generated tests, per target (shown under the files). */
+export function runSteps(target: CodegenTarget): string {
+  const steps: Record<CodegenTarget, string[]> = {
+    web: [
+      "pip install -r requirements.txt",
+      "playwright install chromium",
+      "BASE_URL=https://your-app.example pytest",
+    ],
+    electron: ["pip install -r requirements.txt", 'APP_PATH="path/to/YourApp.exe" pytest'],
+    windows: [
+      "pip install -r requirements.txt",
+      "set APP_PATH=C:\\Program Files\\YourApp\\YourApp.exe",
+      "pytest",
+    ],
+    android: [
+      "pip install -r requirements.txt",
+      "appium driver install uiautomator2",
+      "appium",
+      "APP_PACKAGE=com.example.app APP_ACTIVITY=.MainActivity pytest",
+    ],
+    ios: [
+      "pip install -r requirements.txt",
+      "appium driver install xcuitest",
+      "appium",
+      "BUNDLE_ID=com.example.app pytest",
+    ],
+  }
+  return steps[target].join("\n")
 }
