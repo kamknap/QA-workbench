@@ -1,4 +1,5 @@
 import type { TaskName } from "../../_shared/tasks.ts"
+import { apiGenerate } from "./api-generate.ts"
 import { bugReportPolish } from "./bug-report-polish.ts"
 import { codegenGenerate } from "./codegen-generate.ts"
 import { debugAnalyze } from "./debug-analyze.ts"
@@ -17,4 +18,5 @@ export const tasks: { [T in TaskName]: TaskDefinition<T> } = {
   "requirements.review": requirementsReview,
   "codegen.generate": codegenGenerate,
   "debug.analyze": debugAnalyze,
+  "api.generate": apiGenerate,
 }

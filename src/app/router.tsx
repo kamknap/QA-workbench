@@ -63,6 +63,12 @@ export const router = createBrowserRouter([
         }),
       },
       {
+        path: "api",
+        lazy: async () => ({
+          Component: (await import("@/features/api/ApiPage")).ApiPage,
+        }),
+      },
+      {
         path: "scenarios",
         lazy: async () => ({
           Component: (await import("@/features/scenarios/ScenariosPage")).ScenariosPage,

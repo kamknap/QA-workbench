@@ -1041,3 +1041,136 @@ Deno.test("debug.analyze needs an error and is refused for a confidential projec
   assertEquals((await (await handle(debugReq(), g.deps)).json()).error.code, "confidential_project")
   assertEquals(f.calls.length + g.calls.length, 0)
 })
+
+// ---- api.generate -------------------------------------------------------------
+
+const API_OPS = [
+  {
+    method: "GET",
+    path: "/users/{id}",
+    summary: "Get a user",
+    details: "Path parameters: id (integer, required)\nResponses: 200, 404\nSecurity: bearer",
+  },
+  {
+    method: "POST",
+    path: "/users",
+    summary: "Create a user",
+    details: "Body (application/json): name (string, required, 1..50)\nResponses: 201, 400",
+  },
+]
+const apiReq = (input: Record<string, unknown> = {}, outputLanguage = "en") =>
+  post({
+    task: "api.generate",
+    projectId: PROJECT_ID,
+    outputLanguage,
+    input: {
+      sourceKind: "openapi",
+      baseUrl: "https://api.example.com",
+      operations: API_OPS,
+      ...input,
+    },
+  })
+
+const apiCase = (over: Record<string, unknown> = {}) => ({
+  title: "t",
+  method: "GET",
+  path: "/users/{id}",
+  category: "positive",
+  pathParams: [{ name: "id", value: "1" }],
+  query: [],
+  headers: [],
+  body: "",
+  expectedStatus: 200,
+  assertions: [{ path: "id", check: "exists", expected: "ignored" }],
+  ...over,
+})
+const apiAnswer = (testCases: unknown[]): LLMProvider => ({
+  model: "m",
+  mock: false,
+  generate: () =>
+    Promise.resolve({ json: { testCases, notes: [] }, usage: { inputTokens: 1, outputTokens: 1 } }),
+})
+
+Deno.test("api.generate returns cases for the picked operations, in the output language", async () => {
+  const f = fake({})
+  const res = await handle(apiReq({}, "pl"), f.deps)
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  const cats = body.data.testCases.map((c: { category: string }) => c.category)
+  assertEquals(cats, ["positive", "auth", "not_found", "positive", "validation"])
+  assertEquals(body.data.testCases[0].title, "Poprawne żądanie zwraca sukces")
+  const prompt = promptText(f.calls[0])
+  assert(prompt.includes('<input name="operation_1">\nGET /users/{id}\nSummary: Get a user'))
+  assert(prompt.includes("Base URL: https://api.example.com"))
+})
+
+Deno.test("api.generate clears expected for exists and accepts valid assertions", async () => {
+  const f = fake({
+    provider: apiAnswer([
+      apiCase(),
+      apiCase({
+        method: "POST",
+        path: "/users",
+        body: '{"name":"A"}',
+        expectedStatus: 201,
+        assertions: [
+          { path: "name", check: "equals", expected: '"A"' },
+          { path: "", check: "type", expected: "object" },
+        ],
+      }),
+    ]),
+  })
+  const body = await (await handle(apiReq(), f.deps)).json()
+  assertEquals(body.data.testCases[0].assertions[0].expected, "")
+  assertEquals(f.calls.length, 1)
+})
+
+for (
+  const [name, c, detail] of [
+    [
+      "an operation not in the input",
+      apiCase({ path: "/admin" }),
+      "operation not in the input: GET /admin",
+    ],
+    ["a body that is not JSON", apiCase({ body: "name=A" }), 'body is not valid JSON in "t"'],
+    [
+      "equals without a JSON literal",
+      apiCase({ assertions: [{ path: "name", check: "equals", expected: "A" }] }),
+      "equals expects a JSON literal: A",
+    ],
+    [
+      "a bad assertion path",
+      apiCase({ assertions: [{ path: "$.items[0]", check: "exists", expected: "" }] }),
+      "invalid assertion path: $.items[0]",
+    ],
+    [
+      "an unknown type",
+      apiCase({ assertions: [{ path: "id", check: "type", expected: "int" }] }),
+      "unknown JSON type: int",
+    ],
+  ] as const
+) {
+  Deno.test(`api.generate retries on ${name}, then names it`, async () => {
+    const f = fake({ provider: apiAnswer([c]) })
+    const err = (await (await handle(apiReq(), f.deps)).json()).error
+    assertEquals(err.code, "invalid_model_output")
+    assertEquals(err.detail, detail)
+    assertEquals(f.calls.length, 2)
+  })
+}
+
+Deno.test("api.generate limits operations and is refused for a confidential project", async () => {
+  const f = fake({})
+  const many = Array.from({ length: 11 }, (_, i) => ({ method: "GET", path: `/p${i}` }))
+  assertEquals((await handle(apiReq({ operations: many }), f.deps)).status, 400)
+  assertEquals((await handle(apiReq({ operations: [] }), f.deps)).status, 400)
+  const g = fake({ projectRow: project({ is_confidential: true }) })
+  assertEquals((await (await handle(apiReq(), g.deps)).json()).error.code, "confidential_project")
+  assertEquals(f.calls.length + g.calls.length, 0)
+})
+
+Deno.test("api.generate mock hook #badpath fails the operation check", async () => {
+  const f = fake({})
+  const err = (await (await handle(apiReq({ focus: "#badpath" }), f.deps)).json()).error
+  assertEquals(err.detail, "operation not in the input: GET /not-in-the-input")
+})

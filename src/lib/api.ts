@@ -8,11 +8,13 @@ import { DAY_MS, LLM_LIMITS } from "@shared/limits.ts"
 import {
   codeFileSchema,
   codegenOutputSchema,
+  apiGenerateOutputSchema,
   debugAnalyzeOutputSchema,
+  httpMethodSchema,
   requirementReviewOutputSchema,
   type RequirementReview,
 } from "@shared/tasks.ts"
-import type { Database } from "@/lib/database.types"
+import type { Database, Json } from "@/lib/database.types"
 import {
   bugReportSchema,
   bugStatusChangeSchema,
@@ -28,6 +30,7 @@ import {
   type Project,
   type ProjectAsset,
   type Requirement,
+  type ApiSuiteRecord,
   type DebugSessionRecord,
   type GeneratedCodeRecord,
   type RequirementReviewRecord,
@@ -231,6 +234,16 @@ const savedDebugInputSchema = z.object({
   logs: z.string(),
   assetId: z.string().nullable(),
 })
+const savedApiOperationsSchema = z.array(
+  z.object({
+    id: z.string(),
+    method: httpMethodSchema,
+    path: z.string(),
+    summary: z.string(),
+    statuses: z.array(z.number()),
+    secured: z.boolean(),
+  }),
+)
 const savedCodeResultSchema = codegenOutputSchema.omit({ files: true })
 
 export const api = {
@@ -540,6 +553,59 @@ export const api = {
 
   deleteDebugSession: async (id: string): Promise<void> => {
     check(await supabase.from("debug_sessions").delete().eq("id", id))
+  },
+
+  // ---- API suites -----------------------------------------------------------
+  listApiSuites: async (projectId: string, limit = 20): Promise<ApiSuiteRecord[]> =>
+    check(
+      await supabase
+        .from("api_suites")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ).flatMap((r) => {
+      // Rows are written from validated output; skip one that no longer parses.
+      const operations = savedApiOperationsSchema.safeParse(r.operations)
+      const result = apiGenerateOutputSchema.safeParse(r.result)
+      if (!operations.success || !result.success) return []
+      return [
+        {
+          id: r.id,
+          projectId: r.project_id,
+          sourceKind: r.source_kind === "curl" ? ("curl" as const) : ("openapi" as const),
+          sourceText: r.source_text,
+          title: r.title,
+          baseUrl: r.base_url,
+          operations: operations.data,
+          result: result.data,
+          outputLanguage: r.output_language === "pl" ? ("pl" as const) : ("en" as const),
+          createdAt: r.created_at,
+        },
+      ]
+    }),
+
+  saveApiSuite: async (v: Omit<ApiSuiteRecord, "id" | "createdAt">): Promise<string> =>
+    check<{ id: string }>(
+      await supabase
+        .from("api_suites")
+        .insert({
+          project_id: v.projectId,
+          source_kind: v.sourceKind,
+          source_text: v.sourceText.length <= 200000 ? v.sourceText : "",
+          title: v.title.slice(0, 200),
+          base_url: v.baseUrl.slice(0, 500),
+          operations: v.operations as unknown as Json[],
+          result: v.result,
+          case_count: v.result.testCases.length,
+          output_language: v.outputLanguage,
+        })
+        .select("id")
+        .single(),
+    ).id,
+
+  deleteApiSuite: async (id: string): Promise<void> => {
+    check(await supabase.from("api_suites").delete().eq("id", id))
   },
 
   deleteRequirement: async (id: string): Promise<void> => {

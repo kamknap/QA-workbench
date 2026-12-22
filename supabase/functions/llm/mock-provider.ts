@@ -7,6 +7,7 @@ import scenarios from "./fixtures/scenarios.generate.json" with { type: "json" }
 import review from "./fixtures/requirements.review.json" with { type: "json" }
 import codegen from "./fixtures/codegen.generate.json" with { type: "json" }
 import debug from "./fixtures/debug.analyze.json" with { type: "json" }
+import apiGen from "./fixtures/api.generate.json" with { type: "json" }
 
 /**
  * Mock mode (LLM_MOCK=true): deterministic fixtures, no quota used. The rest of
@@ -26,6 +27,10 @@ import debug from "./fixtures/debug.analyze.json" with { type: "json" }
  * codegen.generate writes a page object, one test per input test case key and a
  * conftest.py; it uses the first data-testid values of the pasted HTML as
  * locators, or TODO_LOCATOR placeholders without HTML.
+ * api.generate writes, per input operation, a positive case, a validation case
+ * for a request with a body, an auth case when the details name security and a
+ * not_found case for a path with {params}; "#badpath" puts a path that is not
+ * in the input into the first case.
  */
 const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "system.ping": { en: ping, pl: ping },
@@ -35,6 +40,7 @@ const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "requirements.review": review,
   "codegen.generate": { en: codegen.en, pl: codegen.pl },
   "debug.analyze": { en: debug.en, pl: debug.pl },
+  "api.generate": apiGen,
 }
 
 function mockSuggestions(prompt: string, lang: "en" | "pl") {
@@ -102,6 +108,68 @@ function mockDebug(prompt: string, lang: "en" | "pl") {
     howToVerify: f.howToVerify,
     prevention: f.prevention,
   }
+}
+
+function mockApi(prompt: string, lang: "en" | "pl") {
+  const f = apiGen[lang]
+  const blocks = [...prompt.matchAll(/<input name="operation_\d+">\n([\s\S]*?)\n<\/input>/g)]
+  const auth = [{ name: "Authorization", value: "Bearer {{token}}" }]
+  const testCases = blocks.flatMap(([, block]) => {
+    const [method, path] = block!.split("\n")[0]!.split(" ") as [string, string]
+    const params = [...path.matchAll(/\{([^}]+)\}/g)].map((m) => ({ name: m[1]!, value: "1" }))
+    const secured = /security/i.test(block!)
+    const hasBody = ["POST", "PUT", "PATCH"].includes(method)
+    const headers = [
+      ...(hasBody ? [{ name: "Content-Type", value: "application/json" }] : []),
+      ...(secured ? auth : []),
+    ]
+    const base = { method, path, pathParams: params, query: [], headers }
+    const ok = method === "POST" ? 201 : method === "DELETE" ? 204 : 200
+    return [
+      {
+        ...base,
+        title: f.positive,
+        category: "positive",
+        body: hasBody ? '{"name": "Test item"}' : "",
+        expectedStatus: ok,
+        assertions: ok === 204 ? [] : [{ path: "", check: "type", expected: "object" }],
+      },
+      ...(hasBody
+        ? [{
+          ...base,
+          title: f.validation,
+          category: "validation",
+          body: "{}",
+          expectedStatus: 400,
+          assertions: [],
+        }]
+        : []),
+      ...(secured
+        ? [{
+          ...base,
+          headers: headers.filter((h) => h.name !== "Authorization"),
+          title: f.auth,
+          category: "auth",
+          body: hasBody ? '{"name": "Test item"}' : "",
+          expectedStatus: 401,
+          assertions: [],
+        }]
+        : []),
+      ...(params.length > 0
+        ? [{
+          ...base,
+          pathParams: params.map((p) => ({ ...p, value: "999999" })),
+          title: f.notFound,
+          category: "not_found",
+          body: hasBody ? '{"name": "Test item"}' : "",
+          expectedStatus: 404,
+          assertions: [],
+        }]
+        : []),
+    ]
+  })
+  if (prompt.includes("#badpath") && testCases[0]) testCases[0].path = "/not-in-the-input"
+  return { testCases, notes: f.notes }
 }
 
 type MockTarget = "web" | "electron" | "windows" | "android" | "ios"
@@ -348,6 +416,8 @@ export class MockProvider implements LLMProvider {
       ? mockReview(text, req.meta.outputLanguage)
       : req.meta.task === "debug.analyze"
       ? mockDebug(text, req.meta.outputLanguage)
+      : req.meta.task === "api.generate"
+      ? mockApi(text, req.meta.outputLanguage)
       : req.meta.task === "codegen.generate"
       ? mockCodegen(text, req.meta.outputLanguage)
       : req.meta.task === "scenarios.generate"

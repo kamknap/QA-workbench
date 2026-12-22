@@ -337,6 +337,83 @@ export const debugAnalyzeOutputSchema = z.object({
 })
 export type DebugAnalysis = z.infer<typeof debugAnalyzeOutputSchema>
 
+// ---- api.generate (SPEC 5.8) ---------------------------------------------------
+
+export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] as const
+export const httpMethodSchema = z.enum(HTTP_METHODS)
+export type HttpMethod = z.infer<typeof httpMethodSchema>
+
+/** Operations per generation (owner's choice in the Stage 5 plan). */
+export const MAX_API_OPERATIONS = 10
+export const MAX_API_DETAILS = 6000
+export const MAX_API_CASES = 60
+
+/** One operation picked by the user; `details` is a summary computed in code. */
+export const apiOperationInputSchema = z.object({
+  method: httpMethodSchema,
+  path: z.string().trim().min(1).max(500),
+  summary: z.string().trim().max(500).default(""),
+  /** Parameters, body schema, responses, security and boundary values, as text. */
+  details: z.string().max(MAX_API_DETAILS).default(""),
+})
+export type ApiOperationInput = z.input<typeof apiOperationInputSchema>
+
+export const apiGenerateInputSchema = z.object({
+  sourceKind: z.enum(["openapi", "curl"]),
+  baseUrl: z.string().trim().max(500).default(""),
+  operations: z.array(apiOperationInputSchema).min(1).max(MAX_API_OPERATIONS),
+  /** What to focus on, in the user's words. */
+  focus: z.string().trim().max(1000).default(""),
+})
+
+export const apiCategorySchema = z.enum([
+  "positive",
+  "validation",
+  "auth",
+  "boundary",
+  "not_found",
+  "other",
+])
+export type ApiCategory = z.infer<typeof apiCategorySchema>
+
+const nameValueSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  value: z.string().max(2000),
+})
+
+/** Dot path into the JSON response: `id`, `user.email`, `items.0.id`; empty = whole body. */
+export const JSON_PATH_RE = /^$|^[A-Za-z0-9_$-]+(\.[A-Za-z0-9_$-]+)*$/
+export const apiAssertionSchema = z.object({
+  path: z.string().trim().max(200),
+  check: z.enum(["exists", "equals", "type"]),
+  /** equals: a JSON literal (`"abc"`, `5`, `true`); type: one of the JSON type names; exists: "". */
+  expected: z.string().max(500),
+})
+export type ApiAssertion = z.infer<typeof apiAssertionSchema>
+export const JSON_TYPES = ["string", "number", "boolean", "object", "array", "null"] as const
+
+export const apiTestCaseSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  method: httpMethodSchema,
+  /** The operation's path as given in the input, with {templates} kept. */
+  path: z.string().trim().min(1).max(500),
+  category: apiCategorySchema,
+  pathParams: z.array(nameValueSchema).max(10),
+  query: z.array(nameValueSchema).max(20),
+  headers: z.array(nameValueSchema).max(20),
+  /** JSON request body as text; empty for none. */
+  body: z.string().max(8000),
+  expectedStatus: z.number().int().min(100).max(599),
+  assertions: z.array(apiAssertionSchema).max(5),
+})
+export type ApiTestCase = z.infer<typeof apiTestCaseSchema>
+
+export const apiGenerateOutputSchema = z.object({
+  testCases: z.array(apiTestCaseSchema).min(1).max(MAX_API_CASES),
+  notes: z.array(z.string().trim().min(1).max(500)).max(5),
+})
+export type ApiSuiteResult = z.infer<typeof apiGenerateOutputSchema>
+
 // ---- registry ---------------------------------------------------------------
 
 export const taskContracts = {
@@ -369,6 +446,11 @@ export const taskContracts = {
   "debug.analyze": {
     input: debugAnalyzeInputSchema,
     output: debugAnalyzeOutputSchema,
+    needsProject: true,
+  },
+  "api.generate": {
+    input: apiGenerateInputSchema,
+    output: apiGenerateOutputSchema,
     needsProject: true,
   },
 } as const
