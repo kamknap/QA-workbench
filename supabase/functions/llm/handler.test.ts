@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "@std/assert"
-import { type Deps, handle, type ProjectRow, type UserDb } from "./handler.ts"
+import { type Deps, handle, modelSchema, type ProjectRow, type UserDb } from "./handler.ts"
 import { MockProvider } from "./mock-provider.ts"
-import { type GenerateRequest, type LLMProvider, ProviderError } from "./provider.ts"
+import { type GenerateRequest, type LLMProvider, ProviderError, readableError } from "./provider.ts"
 
 const PROJECT_ID = "11111111-1111-4111-8111-111111111111"
 const ASSET_ID = "22222222-2222-4222-8222-222222222222"
@@ -604,4 +604,42 @@ Deno.test("requirements.review is refused for a confidential project", async () 
   const f = fake({ projectRow: project({ is_confidential: true }) })
   const res = await handle(reviewReq("Pay quickly"), f.deps)
   assertEquals((await res.json()).error.code, "confidential_project")
+})
+
+const BOUNDS =
+  /"(minLength|maxLength|pattern|format|minItems|maxItems|minimum|maximum|exclusiveMinimum|exclusiveMaximum|multipleOf)"/
+
+Deno.test("the schema sent to the model has no length, size or range bounds", async () => {
+  const f = fake({ saved })
+  await handle(scenarios(), f.deps)
+  const sent = JSON.stringify(f.calls[0].schema)
+  assert(!BOUNDS.test(sent), sent)
+  // Structure and enums stay, so the model still answers in the right shape.
+  assert(sent.includes('"enum":["positive","negative","boundary"]'))
+  assert(sent.includes('"required"'))
+  assert(sent.includes('"steps"'))
+})
+
+Deno.test("modelSchema keeps field names that look like keywords", () => {
+  const s = modelSchema({
+    type: "object",
+    properties: { pattern: { type: "string", maxLength: 3 }, maxItems: { type: "number" } },
+    required: ["pattern"],
+  })
+  assertEquals(s, {
+    type: "object",
+    properties: { pattern: { type: "string" }, maxItems: { type: "number" } },
+    required: ["pattern"],
+  })
+})
+
+Deno.test("readableError keeps only the message of a JSON error body", () => {
+  const raw =
+    '{"error":{"code":400,"message":"The specified schema produces a constraint that has too many states for serving.","status":"INVALID_ARGUMENT"}}'
+  assertEquals(
+    readableError(new Error(raw)),
+    "The specified schema produces a constraint that has too many states for serving.",
+  )
+  assertEquals(readableError(new Error("got status: 400 " + raw)).startsWith("The specified"), true)
+  assertEquals(readableError(new Error("plain text")), "plain text")
 })

@@ -89,7 +89,7 @@ export class GeminiProvider implements LLMProvider {
       const status = typeof (e as { status?: unknown }).status === "number"
         ? (e as { status: number }).status
         : 502
-      throw new ProviderError(e instanceof Error ? e.message : String(e), status, retryAfterFrom(e))
+      throw new ProviderError(readableError(e), status, retryAfterFrom(e))
     }
     const text = res.text ?? ""
     let json: unknown
@@ -106,6 +106,24 @@ export class GeminiProvider implements LLMProvider {
       },
     }
   }
+}
+
+/**
+ * The SDK's error message is often the raw JSON body ({"error":{"code":400,
+ * "message":"…","status":"INVALID_ARGUMENT"}}); keep only its message.
+ */
+export function readableError(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e)
+  const start = raw.indexOf("{")
+  if (start >= 0) {
+    try {
+      const body = JSON.parse(raw.slice(start)) as { error?: { message?: unknown } }
+      if (typeof body.error?.message === "string") return body.error.message
+    } catch {
+      // not JSON: fall through
+    }
+  }
+  return raw
 }
 
 /** Gemini puts the retry delay in RetryInfo ("retryDelay": "31s") inside the error message. */

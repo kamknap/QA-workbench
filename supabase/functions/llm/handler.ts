@@ -125,6 +125,42 @@ export function outputJsonSchema(schema: z.ZodType): Record<string, unknown> {
   return s
 }
 
+/** Keywords left out of the schema sent to the model; Zod still checks all of them. */
+const CONSTRAINT_KEYWORDS = new Set([
+  "minLength",
+  "maxLength",
+  "pattern",
+  "format",
+  "minItems",
+  "maxItems",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+])
+
+/**
+ * The schema the model gets: types, properties, required fields and enums only.
+ * Gemini compiles the response schema into a state machine and rejects schemas
+ * with too many states (400 "too many states for serving"); length, size and
+ * range bounds are what multiply the states. The full Zod schema still
+ * validates every answer, so an answer that breaks a bound is retried as before.
+ */
+export function modelSchema(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(modelSchema)
+  if (!schema || typeof schema !== "object") return schema
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(schema)) {
+    if (CONSTRAINT_KEYWORDS.has(k)) continue
+    // Inside "properties" the keys are field names, which may look like keywords.
+    out[k] = k === "properties" && v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).map(([f, fs]) => [f, modelSchema(fs)]))
+      : modelSchema(v)
+  }
+  return out
+}
+
 function toBase64(bytes: Uint8Array): string {
   let bin = ""
   for (let i = 0; i < bytes.length; i += 0x8000) {
@@ -296,7 +332,7 @@ async function run(
     }
     parts.push({ image: { mimeType: img.mimeType, base64: toBase64(img.bytes) } })
   }
-  const schema = outputJsonSchema(contract.output)
+  const schema = modelSchema(outputJsonSchema(contract.output)) as Record<string, unknown>
 
   // 6–8. Call the model; validate; one retry on invalid output; backoff on 429/503.
   let inputTokens = 0
