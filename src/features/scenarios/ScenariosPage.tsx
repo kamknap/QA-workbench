@@ -1,6 +1,6 @@
 import { CheckCheck, ListChecks, PenLine } from "lucide-react"
 import { useState } from "react"
-import { Link, useSearchParams } from "react-router"
+import { Link, useLocation, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import { MAX_SCENARIO_REQUIREMENTS, type Depth } from "@shared/tasks.ts"
 import { useActiveProject } from "@/app/providers/active-project"
@@ -54,8 +54,12 @@ export function ScenariosPage() {
   // "Generate scenarios" on a requirement opens this page with ?requirement=<id>.
   const [params] = useSearchParams()
   const fromRequirement = params.get("requirement")
-  const [source, setSource] = useState<"text" | "saved">("saved")
-  const [story, setStory] = useState("")
+  // "Generate scenarios from this" in the Requirement Reviewer passes pasted text as state.
+  const fromStory = (useLocation().state as { story?: unknown } | null)?.story
+  const [source, setSource] = useState<"text" | "saved">(
+    typeof fromStory === "string" ? "text" : "saved",
+  )
+  const [story, setStory] = useState(typeof fromStory === "string" ? fromStory : "")
   const [reqIds, setReqIds] = useState<string[]>(fromRequirement ? [fromRequirement] : [])
   const [techniques, setTechniques] = useState<RequestedTechnique[]>([
     "boundary_value_analysis",

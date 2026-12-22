@@ -1,4 +1,4 @@
-import { ListChecks, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
+import { FileSearch, ListChecks, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
 import { useI18n } from "@/app/providers/language"
 import { useState } from "react"
 import { useNavigate } from "react-router"
@@ -11,7 +11,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { useDeleteRequirement, useLinks, useRequirements } from "@/lib/queries"
+import { useDeleteRequirement, useLinks, useRequirements, useReviewScores } from "@/lib/queries"
+import { latestScores } from "@/lib/review"
+import { ScoreBadge } from "@/features/review/ReviewResultView"
 import { nextRequirementKey } from "@/lib/requirement-key"
 import { cn } from "@/lib/utils"
 import { AiActionButton } from "@/components/AiActionButton"
@@ -31,6 +33,8 @@ export function RequirementList({
 }) {
   const { data: requirements = [], isLoading } = useRequirements(projectId)
   const { data: links = [] } = useLinks(projectId)
+  const { data: scoreRows = [] } = useReviewScores(projectId)
+  const scores = latestScores(scoreRows)
   const del = useDeleteRequirement(projectId)
   const navigate = useNavigate()
   const { t, tp } = useI18n()
@@ -111,6 +115,7 @@ export function RequirementList({
                     <span className="line-clamp-2 text-sm text-muted-foreground">{r.body}</span>
                   )}
                 </button>
+                {scores.has(r.id) && <ScoreBadge score={scores.get(r.id)!} className="mt-px" />}
                 <span
                   className={cn(
                     "mt-px shrink-0 rounded-md border px-1.5 py-px font-mono text-[12px]",
@@ -136,6 +141,9 @@ export function RequirementList({
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => setEditing({ draft: r, n: Date.now() })}>
                       <Pencil /> {t("common.edit")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => navigate(`/review?requirement=${r.id}`)}>
+                      <FileSearch /> {t("req.review")}
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => navigate(`/scenarios?requirement=${r.id}`)}>
                       <ListChecks /> {t("req.generate")}

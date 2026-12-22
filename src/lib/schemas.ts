@@ -46,6 +46,7 @@ export {
   type Technique,
   type TestType,
 } from "@shared/tasks.ts"
+import type { RequirementReview } from "@shared/tasks.ts"
 import {
   prioritySchema,
   severitySchema,
@@ -155,4 +156,17 @@ export const TECHNIQUE_SHORT: Record<Technique, string> = {
   state_transition: "ST",
   error_guessing: "EG",
   other: "Other",
+}
+
+/** A saved Requirement Reviewer run (SPEC 5.5). */
+export interface RequirementReviewRecord {
+  id: string
+  projectId: string
+  requirementId: string | null
+  /** Key of the linked requirement, when it still exists. */
+  requirementKey: string | null
+  inputText: string
+  result: RequirementReview
+  outputLanguage: "en" | "pl"
+  createdAt: string
 }

@@ -190,6 +190,54 @@ export const scenariosGenerateOutputSchema = z.object({
   cases: z.array(generatedTestCaseSchema).min(1).max(DEPTH_CASES.thorough.max),
 })
 
+// ---- requirements.review (SPEC 5.5) --------------------------------------------
+
+export const MAX_REVIEW_TEXT = 8000
+export const reviewIssueTypeSchema = z.enum([
+  "ambiguity",
+  "missing_acceptance_criteria",
+  "contradiction",
+  "untestable",
+  "missing_non_functional",
+  "unhandled_edge_case",
+])
+export type ReviewIssueType = z.infer<typeof reviewIssueTypeSchema>
+
+export const requirementReviewInputSchema = z
+  .object({
+    /** The requirement text (a saved requirement's title and body, or pasted text). */
+    text: z.string().trim().min(1).max(MAX_REVIEW_TEXT),
+    assetIds: z.array(z.uuid()).max(MAX_IMAGES).default([]),
+  })
+  .strict()
+export type RequirementReviewInput = z.input<typeof requirementReviewInputSchema>
+
+export const reviewIssueSchema = z.object({
+  type: reviewIssueTypeSchema,
+  /** Exact words from the text; empty when the issue is about something missing. */
+  quote: z.string().trim().max(500),
+  explanation: z.string().trim().min(1).max(1000),
+  /** Always in English (SPEC 5.5), whatever the output language. */
+  questionForClient: z.string().trim().min(1).max(500),
+})
+export type ReviewIssue = z.infer<typeof reviewIssueSchema>
+
+export const acceptanceCriterionSchema = z.object({
+  given: z.string().trim().min(1).max(500),
+  when: z.string().trim().min(1).max(500),
+  then: z.string().trim().min(1).max(500),
+})
+export type AcceptanceCriterion = z.infer<typeof acceptanceCriterionSchema>
+
+/** Quotes are checked against the input text by the task. */
+export const requirementReviewOutputSchema = z.object({
+  issues: z.array(reviewIssueSchema).max(15),
+  suggestedAcceptanceCriteria: z.array(acceptanceCriterionSchema).max(10),
+  testabilityScore: z.number().int().min(1).max(5),
+  testabilityJustification: z.string().trim().min(1).max(1000),
+})
+export type RequirementReview = z.infer<typeof requirementReviewOutputSchema>
+
 // ---- registry ---------------------------------------------------------------
 
 export const taskContracts = {
@@ -207,6 +255,11 @@ export const taskContracts = {
   "scenarios.generate": {
     input: scenariosGenerateInputSchema,
     output: scenariosGenerateOutputSchema,
+    needsProject: true,
+  },
+  "requirements.review": {
+    input: requirementReviewInputSchema,
+    output: requirementReviewOutputSchema,
     needsProject: true,
   },
 } as const

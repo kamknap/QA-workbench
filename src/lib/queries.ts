@@ -18,6 +18,8 @@ export const qk = {
   requirements: (pid: string) => ["requirements", pid] as const,
   testCases: (pid: string) => ["test-cases", pid] as const,
   links: (pid: string) => ["links", pid] as const,
+  reviews: (pid: string) => ["reviews", pid] as const,
+  reviewScores: (pid: string) => ["review-scores", pid] as const,
   usage: ["usage"] as const,
 }
 
@@ -53,6 +55,8 @@ export function useDeleteProject() {
       qc.removeQueries({ queryKey: qk.bugReports(id) })
       qc.removeQueries({ queryKey: qk.testCases(id) })
       qc.removeQueries({ queryKey: qk.links(id) })
+      qc.removeQueries({ queryKey: qk.reviews(id) })
+      qc.removeQueries({ queryKey: qk.reviewScores(id) })
       return qc.invalidateQueries({ queryKey: qk.projects })
     },
   })
@@ -233,3 +237,42 @@ export function useToggleLink(pid: string) {
 }
 
 export const useUsage = () => useQuery({ queryKey: qk.usage, queryFn: api.usageToday })
+
+// ---- requirement reviews (SPEC 5.5) ---------------------------------------------
+
+export const useReviews = (pid: string) =>
+  useQuery({ queryKey: qk.reviews(pid), queryFn: () => api.listReviews(pid), enabled: !!pid })
+
+export const useReviewScores = (pid: string) =>
+  useQuery({
+    queryKey: qk.reviewScores(pid),
+    queryFn: () => api.listReviewScores(pid),
+    enabled: !!pid,
+  })
+
+function useInvalidateReviews(pid: string) {
+  const qc = useQueryClient()
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.reviews(pid) }),
+      qc.invalidateQueries({ queryKey: qk.reviewScores(pid) }),
+    ])
+}
+
+export function useSaveReview(pid: string) {
+  const onSuccess = useInvalidateReviews(pid)
+  return useMutation({ mutationFn: api.saveReview, onSuccess })
+}
+
+export function useLinkReview(pid: string) {
+  const onSuccess = useInvalidateReviews(pid)
+  return useMutation({
+    mutationFn: (v: { id: string; requirementId: string }) => api.linkReview(v.id, v.requirementId),
+    onSuccess,
+  })
+}
+
+export function useDeleteReview(pid: string) {
+  const onSuccess = useInvalidateReviews(pid)
+  return useMutation({ mutationFn: (id: string) => api.deleteReview(id), onSuccess })
+}
