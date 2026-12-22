@@ -1174,3 +1174,86 @@ Deno.test("api.generate mock hook #badpath fails the operation check", async () 
   const err = (await (await handle(apiReq({ focus: "#badpath" }), f.deps)).json()).error
   assertEquals(err.detail, "operation not in the input: GET /not-in-the-input")
 })
+
+// ---- testdata.generate -----------------------------------------------------------
+
+const TD_FIELDS = [
+  { name: "name", type: "text", required: true, minLength: 2, maxLength: 30 },
+  { name: "email", type: "email", required: true, unique: true },
+  { name: "age", type: "integer", min: 18, max: 99 },
+  { name: "plan", type: "enum", values: ["free", "pro"] },
+]
+const tdReq = (input: Record<string, unknown> = {}, outputLanguage = "en") =>
+  post({
+    task: "testdata.generate",
+    projectId: PROJECT_ID,
+    outputLanguage,
+    input: { fields: TD_FIELDS, purpose: "Shop customers", count: 5, ...input },
+  })
+const tdAnswer = (rows: string[][]): LLMProvider => ({
+  model: "m",
+  mock: false,
+  generate: () =>
+    Promise.resolve({ json: { rows, notes: [] }, usage: { inputTokens: 1, outputTokens: 1 } }),
+})
+const goodRow = (i: number) => [`Anna ${i}`, `anna${i}@example.com`, "30", "pro"]
+
+Deno.test("testdata.generate returns the asked valid rows with the field rules in the prompt", async () => {
+  const f = fake({})
+  const res = await handle(tdReq({}, "pl"), f.deps)
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  assertEquals(body.data.rows.length, 5)
+  assertEquals(body.data.rows[0], ["Alpha", "user1@example.com", "18", "free"])
+  assert(body.data.notes[0].startsWith("Wartości"))
+  const prompt = promptText(f.calls[0])
+  assert(prompt.includes("1. name: text; required; min length 2; max length 30"))
+  assert(prompt.includes("4. plan: enum; optional (may be empty); one of: free, pro"))
+  assert(f.calls[0].system.includes("Poland"))
+})
+
+Deno.test("testdata.generate drops rows that break a rule and keeps the rest", async () => {
+  const rows = [
+    goodRow(1),
+    goodRow(2),
+    goodRow(3),
+    goodRow(4),
+    ["A", "x@example.com", "30", ""],
+    goodRow(5),
+  ]
+  const f = fake({ provider: tdAnswer(rows) })
+  const body = await (await handle(tdReq(), f.deps)).json()
+  assertEquals(body.data.rows.length, 5)
+  assert(!body.data.rows.some((r: string[]) => r[0] === "A"))
+  assertEquals(f.calls.length, 1)
+})
+
+Deno.test("testdata.generate retries when too many rows break the rules, then names one", async () => {
+  const rows = [goodRow(1), goodRow(1), ["Bo", "bo@gmail.com", "30", ""], [
+    "Cy",
+    "c@example.com",
+    "17",
+    "",
+  ], goodRow(2)]
+  const f = fake({ provider: tdAnswer(rows) })
+  const err = (await (await handle(tdReq(), f.deps)).json()).error
+  assertEquals(err.code, "invalid_model_output")
+  assertEquals(err.detail, "3 of 5 rows break the rules (row 2, email: unique)")
+  assertEquals(f.calls.length, 2)
+})
+
+Deno.test("testdata.generate mock hook #badrows fails the synthetic email check", async () => {
+  const f = fake({})
+  const err = (await (await handle(tdReq({ purpose: "#badrows" }), f.deps)).json()).error
+  assertEquals(err.detail, "5 of 5 rows break the rules (row 1, email: synthetic)")
+})
+
+Deno.test("testdata.generate validates the fields and is refused for a confidential project", async () => {
+  const f = fake({})
+  assertEquals((await handle(tdReq({ count: 51 }), f.deps)).status, 400)
+  assertEquals((await handle(tdReq({ fields: [] }), f.deps)).status, 400)
+  assertEquals((await handle(tdReq({ fields: [{ name: "x", type: "uuid" }] }), f.deps)).status, 400)
+  const g = fake({ projectRow: project({ is_confidential: true }) })
+  assertEquals((await (await handle(tdReq(), g.deps)).json()).error.code, "confidential_project")
+  assertEquals(f.calls.length + g.calls.length, 0)
+})

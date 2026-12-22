@@ -638,6 +638,63 @@ export type Database = {
           },
         ]
       }
+      test_data_sets: {
+        Row: {
+          ai_used: boolean
+          boundary_rows: NonNullable<Json>
+          created_at: string
+          fields: NonNullable<Json>
+          id: string
+          invalid_rows: NonNullable<Json>
+          notes: NonNullable<Json>
+          output_language: string
+          owner_id: string
+          project_id: string
+          purpose: string
+          updated_at: string
+          valid_rows: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          ai_used: boolean
+          boundary_rows: NonNullable<Json>
+          created_at?: string
+          fields: NonNullable<Json>
+          id?: string
+          invalid_rows: NonNullable<Json>
+          notes?: NonNullable<Json>
+          output_language?: string
+          owner_id?: string
+          project_id: string
+          purpose?: string
+          updated_at?: string
+          valid_rows: NonNullable<Json>
+        }
+        Update: {
+          ai_used?: boolean
+          boundary_rows?: NonNullable<Json>
+          created_at?: string
+          fields?: NonNullable<Json>
+          id?: string
+          invalid_rows?: NonNullable<Json>
+          notes?: NonNullable<Json>
+          output_language?: string
+          owner_id?: string
+          project_id?: string
+          purpose?: string
+          updated_at?: string
+          valid_rows?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "test_data_sets_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

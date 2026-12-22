@@ -22,6 +22,7 @@ export const qk = {
   generatedCode: (pid: string) => ["generated-code", pid] as const,
   debugSessions: (pid: string) => ["debug-sessions", pid] as const,
   apiSuites: (pid: string) => ["api-suites", pid] as const,
+  testDataSets: (pid: string) => ["test-data-sets", pid] as const,
   reviewScores: (pid: string) => ["review-scores", pid] as const,
   usage: ["usage"] as const,
 }
@@ -62,6 +63,7 @@ export function useDeleteProject() {
       qc.removeQueries({ queryKey: qk.generatedCode(id) })
       qc.removeQueries({ queryKey: qk.debugSessions(id) })
       qc.removeQueries({ queryKey: qk.apiSuites(id) })
+      qc.removeQueries({ queryKey: qk.testDataSets(id) })
       qc.removeQueries({ queryKey: qk.reviewScores(id) })
       return qc.invalidateQueries({ queryKey: qk.projects })
     },
@@ -351,5 +353,28 @@ export function useDeleteApiSuite(pid: string) {
   return useMutation({
     mutationFn: api.deleteApiSuite,
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.apiSuites(pid) }),
+  })
+}
+
+export const useTestDataSets = (pid: string) =>
+  useQuery({
+    queryKey: qk.testDataSets(pid),
+    queryFn: () => api.listTestDataSets(pid),
+    enabled: !!pid,
+  })
+
+export function useSaveTestDataSet(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.saveTestDataSet,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.testDataSets(pid) }),
+  })
+}
+
+export function useDeleteTestDataSet(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.deleteTestDataSet,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.testDataSets(pid) }),
   })
 }

@@ -94,8 +94,6 @@ export const moduleNav: NavItem[] = [
     labelKey: "nav.testData",
     to: "/test-data",
     icon: Database,
-    stage: 5,
-    disabled: true,
     testId: "nav-test-data",
   },
   {
