@@ -8,6 +8,9 @@ import review from "./fixtures/requirements.review.json" with { type: "json" }
 import codegen from "./fixtures/codegen.generate.json" with { type: "json" }
 import debug from "./fixtures/debug.analyze.json" with { type: "json" }
 import apiGen from "./fixtures/api.generate.json" with { type: "json" }
+import testdataFx from "./fixtures/testdata.generate.json" with { type: "json" }
+import { simpleRows } from "../_shared/testdata.ts"
+import { testDataInputSchema } from "../_shared/tasks.ts"
 
 /**
  * Mock mode (LLM_MOCK=true): deterministic fixtures, no quota used. The rest of
@@ -31,6 +34,9 @@ import apiGen from "./fixtures/api.generate.json" with { type: "json" }
  * for a request with a body, an auth case when the details name security and a
  * not_found case for a path with {params}; "#badpath" puts a path that is not
  * in the input into the first case.
+ * testdata.generate builds the asked number of valid rows with the shared
+ * code-only generator from the fields in the prompt's JSON block;
+ * "#badrows" makes every email row use a real-looking domain.
  */
 const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "system.ping": { en: ping, pl: ping },
@@ -41,6 +47,7 @@ const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "codegen.generate": { en: codegen.en, pl: codegen.pl },
   "debug.analyze": { en: debug.en, pl: debug.pl },
   "api.generate": apiGen,
+  "testdata.generate": testdataFx,
 }
 
 function mockSuggestions(prompt: string, lang: "en" | "pl") {
@@ -170,6 +177,19 @@ function mockApi(prompt: string, lang: "en" | "pl") {
   })
   if (prompt.includes("#badpath") && testCases[0]) testCases[0].path = "/not-in-the-input"
   return { testCases, notes: f.notes }
+}
+
+function mockTestData(prompt: string, lang: "en" | "pl") {
+  const input = testDataInputSchema.parse(JSON.parse(inputOf(prompt, "fields_json")))
+  const rows = simpleRows(input.fields, input.count)
+  if (prompt.includes("#badrows")) {
+    input.fields.forEach((f, i) => {
+      if (f.type === "email") {
+        rows.forEach((r) => (r[i] = r[i]!.replace("@example.com", "@gmail.com")))
+      }
+    })
+  }
+  return { rows, notes: testdataFx[lang].notes }
 }
 
 type MockTarget = "web" | "electron" | "windows" | "android" | "ios"
@@ -418,6 +438,8 @@ export class MockProvider implements LLMProvider {
       ? mockDebug(text, req.meta.outputLanguage)
       : req.meta.task === "api.generate"
       ? mockApi(text, req.meta.outputLanguage)
+      : req.meta.task === "testdata.generate"
+      ? mockTestData(text, req.meta.outputLanguage)
       : req.meta.task === "codegen.generate"
       ? mockCodegen(text, req.meta.outputLanguage)
       : req.meta.task === "scenarios.generate"

@@ -5,6 +5,7 @@
  * again before rendering it.
  */
 import { z } from "zod"
+import { fieldDefSchema, MAX_FIELDS, MAX_VALID_ROWS } from "./testdata.ts"
 import { CODEGEN_TARGETS, type CodegenTarget } from "./codegen.ts"
 
 export const outputLanguageSchema = z.enum(["en", "pl"])
@@ -414,6 +415,25 @@ export const apiGenerateOutputSchema = z.object({
 })
 export type ApiSuiteResult = z.infer<typeof apiGenerateOutputSchema>
 
+// ---- testdata.generate (SPEC 5.9) ----------------------------------------------
+
+export const testDataInputSchema = z.object({
+  fields: z.array(fieldDefSchema).min(1).max(MAX_FIELDS),
+  /** What the data is for, in the user's words ("Polish customers of a shop"). */
+  purpose: z.string().trim().max(500).default(""),
+  count: z.number().int().min(1).max(MAX_VALID_ROWS),
+})
+
+export const testDataOutputSchema = z.object({
+  /** Valid rows only; each row has one value per field, in the input order, as text. */
+  rows: z
+    .array(z.array(z.string().max(2000)).max(MAX_FIELDS))
+    .min(1)
+    .max(MAX_VALID_ROWS + 10),
+  notes: z.array(z.string().trim().min(1).max(300)).max(5),
+})
+export type TestDataResult = z.infer<typeof testDataOutputSchema>
+
 // ---- registry ---------------------------------------------------------------
 
 export const taskContracts = {
@@ -451,6 +471,11 @@ export const taskContracts = {
   "api.generate": {
     input: apiGenerateInputSchema,
     output: apiGenerateOutputSchema,
+    needsProject: true,
+  },
+  "testdata.generate": {
+    input: testDataInputSchema,
+    output: testDataOutputSchema,
     needsProject: true,
   },
 } as const

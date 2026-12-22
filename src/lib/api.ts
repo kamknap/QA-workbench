@@ -14,6 +14,7 @@ import {
   requirementReviewOutputSchema,
   type RequirementReview,
 } from "@shared/tasks.ts"
+import { fieldDefSchema } from "@shared/testdata.ts"
 import type { Database, Json } from "@/lib/database.types"
 import {
   bugReportSchema,
@@ -32,6 +33,7 @@ import {
   type Requirement,
   type ApiSuiteRecord,
   type DebugSessionRecord,
+  type TestDataSetRecord,
   type GeneratedCodeRecord,
   type RequirementReviewRecord,
   type RequirementTestLink,
@@ -244,6 +246,23 @@ const savedApiOperationsSchema = z.array(
     secured: z.boolean(),
   }),
 )
+const savedRowsSchema = z.array(z.array(z.string()))
+const savedDesignedRowsSchema = z.array(
+  z.object({
+    field: z.string(),
+    label: z.string(),
+    valid: z.boolean(),
+    rule: z.string().nullable(),
+    values: z.array(z.string()),
+  }),
+)
+const savedTestDataSchema = z.object({
+  fields: z.array(fieldDefSchema),
+  valid: savedRowsSchema,
+  boundary: savedDesignedRowsSchema,
+  invalid: savedDesignedRowsSchema,
+  notes: z.array(z.string()),
+})
 const savedCodeResultSchema = codegenOutputSchema.omit({ files: true })
 
 export const api = {
@@ -553,6 +572,64 @@ export const api = {
 
   deleteDebugSession: async (id: string): Promise<void> => {
     check(await supabase.from("debug_sessions").delete().eq("id", id))
+  },
+
+  // ---- test data sets -------------------------------------------------------
+  listTestDataSets: async (projectId: string, limit = 20): Promise<TestDataSetRecord[]> =>
+    check(
+      await supabase
+        .from("test_data_sets")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ).flatMap((r) => {
+      const saved = savedTestDataSchema.safeParse({
+        fields: r.fields,
+        valid: r.valid_rows,
+        boundary: r.boundary_rows,
+        invalid: r.invalid_rows,
+        notes: r.notes,
+      })
+      if (!saved.success) return []
+      return [
+        {
+          id: r.id,
+          projectId: r.project_id,
+          fields: saved.data.fields,
+          purpose: r.purpose,
+          validRows: saved.data.valid,
+          boundaryRows: saved.data.boundary as TestDataSetRecord["boundaryRows"],
+          invalidRows: saved.data.invalid as TestDataSetRecord["invalidRows"],
+          notes: saved.data.notes,
+          aiUsed: r.ai_used,
+          outputLanguage: r.output_language === "pl" ? ("pl" as const) : ("en" as const),
+          createdAt: r.created_at,
+        },
+      ]
+    }),
+
+  saveTestDataSet: async (v: Omit<TestDataSetRecord, "id" | "createdAt">): Promise<string> =>
+    check<{ id: string }>(
+      await supabase
+        .from("test_data_sets")
+        .insert({
+          project_id: v.projectId,
+          fields: v.fields as unknown as Json[],
+          purpose: v.purpose,
+          valid_rows: v.validRows,
+          boundary_rows: v.boundaryRows as unknown as Json[],
+          invalid_rows: v.invalidRows as unknown as Json[],
+          notes: v.notes,
+          ai_used: v.aiUsed,
+          output_language: v.outputLanguage,
+        })
+        .select("id")
+        .single(),
+    ).id,
+
+  deleteTestDataSet: async (id: string): Promise<void> => {
+    check(await supabase.from("test_data_sets").delete().eq("id", id))
   },
 
   // ---- API suites -----------------------------------------------------------

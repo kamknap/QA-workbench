@@ -1,6 +1,7 @@
 import { z } from "zod"
 import type { CodegenTarget, Framework } from "@shared/codegen.ts"
 import type { ApiSuiteResult, DebugAnalysis, HttpMethod } from "@shared/tasks.ts"
+import type { DataRow, DesignedRow, FieldDef } from "@shared/testdata.ts"
 
 /**
  * Domain schemas. In Stage 0 they validate the mock data; from Stage 1 they are
@@ -206,6 +207,20 @@ export interface ApiSuiteRecord {
   baseUrl: string
   operations: SavedApiOperation[]
   result: ApiSuiteResult
+  outputLanguage: "en" | "pl"
+  createdAt: string
+}
+
+export interface TestDataSetRecord {
+  id: string
+  projectId: string
+  fields: FieldDef[]
+  purpose: string
+  validRows: DataRow[]
+  boundaryRows: DesignedRow[]
+  invalidRows: DesignedRow[]
+  notes: string[]
+  aiUsed: boolean
   outputLanguage: "en" | "pl"
   createdAt: string
 }
