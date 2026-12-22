@@ -285,7 +285,12 @@ export function BugReportPage() {
               <GeneratingState label={t("br.polishing")} onCancel={gen.cancel} />
             )}
             {gen.state.status === "error" && (
-              <GenerateError message={gen.state.message} code={gen.state.code} onRetry={generate} />
+              <GenerateError
+                message={gen.state.message}
+                code={gen.state.code}
+                limit={gen.state.limit}
+                onRetry={generate}
+              />
             )}
             {draft && (
               <BugReportEditor

@@ -3,6 +3,7 @@ import { LLM_LIMITS } from "@shared/limits.ts"
 import { useI18n } from "@/app/providers/language"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import type { LimitInfo } from "@/lib/llm"
 
 export function GeneratingState({ label, onCancel }: { label: string; onCancel: () => void }) {
   const { t } = useI18n()
@@ -46,14 +47,46 @@ const KNOWN = [
 export function GenerateError({
   message,
   code,
+  limit,
   onRetry,
 }: {
   message: string
   code?: string
+  /** For rate_limited: which limit, the wait Gemini asked for and its own text. */
+  limit?: LimitInfo
   onRetry: () => void
 }) {
   const { t } = useI18n()
   const known = KNOWN.find((k) => k === code) ?? null
+  const reason = code === "rate_limited" ? limit?.reason : undefined
+  if (reason) {
+    return (
+      <div
+        role="alert"
+        data-testid="generate-error"
+        data-reason={reason}
+        className="grid gap-2 rounded-[18px] bg-destructive/8 p-5"
+      >
+        <p className="font-medium text-destructive">{t(`errors.limit.${reason}.title`)}</p>
+        <p className="text-sm text-muted-foreground">{t(`errors.limit.${reason}`)}</p>
+        {limit?.retryAfter !== undefined && (
+          <p className="text-sm text-muted-foreground" data-testid="limit-retry-after">
+            {t("errors.limit.retryAfter", { seconds: limit.retryAfter })}
+          </p>
+        )}
+        {limit?.detail && (
+          <p className="text-xs break-words text-muted-foreground" data-testid="limit-detail">
+            {t("errors.limit.detail")}: <code className="font-mono">{limit.detail}</code>
+          </p>
+        )}
+        <div>
+          <Button variant="outline" size="sm" onClick={onRetry} data-testid="retry-generate">
+            {t("gen.tryAgain")}
+          </Button>
+        </div>
+      </div>
+    )
+  }
   return (
     <div
       role="alert"

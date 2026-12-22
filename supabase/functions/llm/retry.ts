@@ -24,6 +24,8 @@ export async function withBackoff<T>(fn: () => Promise<T>, opts: BackoffOptions)
       if (!(e instanceof ProviderError) || !RETRYABLE.has(e.status) || attempt >= opts.retries) {
         throw e
       }
+      // A used-up daily quota will not come back within this request.
+      if (e.quota === "daily") throw e
       const hinted = (e.retryAfter ?? 0) * 1000
       if (hinted > opts.maxWaitMs) throw e
       await opts.sleep(Math.max(opts.baseMs * 2 ** attempt, hinted))
