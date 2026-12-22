@@ -6,6 +6,7 @@ import suggest from "./fixtures/requirements.suggest.json" with { type: "json" }
 import scenarios from "./fixtures/scenarios.generate.json" with { type: "json" }
 import review from "./fixtures/requirements.review.json" with { type: "json" }
 import codegen from "./fixtures/codegen.generate.json" with { type: "json" }
+import debug from "./fixtures/debug.analyze.json" with { type: "json" }
 
 /**
  * Mock mode (LLM_MOCK=true): deterministic fixtures, no quota used. The rest of
@@ -19,6 +20,9 @@ import codegen from "./fixtures/codegen.generate.json" with { type: "json" }
  * the computed boundary values of the first field into the first case.
  * requirements.review quotes the first words of the requirement, so the quote
  * check passes; "#badquote" in the text makes it quote words that are not there.
+ * debug.analyze picks timing_flaky for a timeout, product_bug for an assertion,
+ * locator otherwise, and cites the error's first line ("#badquote": a line that
+ * is not in the input).
  * codegen.generate writes a page object, one test per input test case key and a
  * conftest.py; it uses the first data-testid values of the pasted HTML as
  * locators, or TODO_LOCATOR placeholders without HTML.
@@ -30,6 +34,7 @@ const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "scenarios.generate": scenarios,
   "requirements.review": review,
   "codegen.generate": { en: codegen.en, pl: codegen.pl },
+  "debug.analyze": { en: debug.en, pl: debug.pl },
 }
 
 function mockSuggestions(prompt: string, lang: "en" | "pl") {
@@ -75,6 +80,29 @@ function mockReview(prompt: string, lang: "en" | "pl") {
 
 const inputOf = (prompt: string, name: string) =>
   new RegExp(`<input name="${name}">\\n([\\s\\S]*?)\\n</input>`).exec(prompt)?.[1] ?? ""
+
+/** debug.analyze: category from the error text, the error's first line as evidence. */
+function mockDebug(prompt: string, lang: "en" | "pl") {
+  const f = debug[lang]
+  const error = inputOf(prompt, "error")
+  const category = /timeout/i.test(error)
+    ? "timing_flaky"
+    : /assert/i.test(error)
+    ? "product_bug"
+    : "locator"
+  const firstLine = error.split("\n").find((l) => l.trim())?.trim() ?? error
+  const bug = category === "product_bug"
+  return {
+    category,
+    confidence: 0.8,
+    explanation: f.explanations[category as keyof typeof f.explanations],
+    evidence: [error.includes("#badquote") ? "a line that is not in the input" : firstLine],
+    fixKind: bug ? "steps" : "code",
+    fix: bug ? f.steps : f.fix,
+    howToVerify: f.howToVerify,
+    prevention: f.prevention,
+  }
+}
 
 type MockTarget = "web" | "electron" | "windows" | "android" | "ios"
 
@@ -318,6 +346,8 @@ export class MockProvider implements LLMProvider {
       ? mockSuggestions(text, req.meta.outputLanguage)
       : req.meta.task === "requirements.review"
       ? mockReview(text, req.meta.outputLanguage)
+      : req.meta.task === "debug.analyze"
+      ? mockDebug(text, req.meta.outputLanguage)
       : req.meta.task === "codegen.generate"
       ? mockCodegen(text, req.meta.outputLanguage)
       : req.meta.task === "scenarios.generate"

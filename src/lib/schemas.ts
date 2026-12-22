@@ -1,5 +1,6 @@
 import { z } from "zod"
 import type { CodegenTarget, Framework } from "@shared/codegen.ts"
+import type { DebugAnalysis } from "@shared/tasks.ts"
 
 /**
  * Domain schemas. In Stage 0 they validate the mock data; from Stage 1 they are
@@ -172,6 +173,16 @@ export interface GeneratedCodeRecord {
   /** Files as saved, requirements.txt included. */
   files: { path: string; content: string }[]
   result: { assumptions: string[]; locatorWarnings: string[] }
+  outputLanguage: "en" | "pl"
+  createdAt: string
+}
+
+export interface DebugSessionRecord {
+  id: string
+  projectId: string
+  platform: Platform
+  input: { code: string; error: string; logs: string; assetId: string | null }
+  result: DebugAnalysis
   outputLanguage: "en" | "pl"
   createdAt: string
 }

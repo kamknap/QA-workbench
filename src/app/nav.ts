@@ -87,8 +87,6 @@ export const moduleNav: NavItem[] = [
     labelKey: "nav.debug",
     to: "/debug",
     icon: Stethoscope,
-    stage: 4,
-    disabled: true,
     testId: "nav-debug",
   },
   { labelKey: "nav.api", to: "/api", icon: Webhook, stage: 5, disabled: true, testId: "nav-api" },

@@ -1,6 +1,7 @@
-import { Download } from "lucide-react"
+import { Download, Stethoscope } from "lucide-react"
 import { useState } from "react"
-import type { CodeFile, CodegenTarget } from "@shared/codegen.ts"
+import { useNavigate } from "react-router"
+import { type CodeFile, type CodegenTarget, TARGET_INFO } from "@shared/codegen.ts"
 import { useI18n } from "@/app/providers/language"
 import { CopyButton } from "@/components/CopyButton"
 import { Panel } from "@/components/ModuleLayout"
@@ -36,6 +37,7 @@ export function CodeResultView({
   zipName: string
 }) {
   const steps = runSteps(target)
+  const navigate = useNavigate()
   const { t, tp } = useI18n()
   const firstTest = files.find((f) => f.path.includes("test_")) ?? files[0]!
   const [tab, setTab] = useState(firstTest.path)
@@ -88,13 +90,28 @@ export function CodeResultView({
             aria-labelledby={`file-tab-${active.path}`}
             className="grid grid-cols-[minmax(0,1fr)] gap-2"
           >
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-1">
               <CopyButton
                 label={t("code.copyFile")}
                 aria-label={t("code.copyFileNamed", { path: active.path })}
                 getText={() => active.content}
                 data-testid="copy-file"
               />
+              {active.path.endsWith(".py") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t("code.debugThisNamed", { path: active.path })}
+                  onClick={() =>
+                    navigate("/debug", {
+                      state: { code: active.content, platform: TARGET_INFO[target].platform },
+                    })
+                  }
+                  data-testid="debug-this"
+                >
+                  <Stethoscope aria-hidden /> {t("code.debugThis")}
+                </Button>
+              )}
             </div>
             <CodeView
               key={active.path}

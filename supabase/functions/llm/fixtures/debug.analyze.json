@@ -1,0 +1,24 @@
+{
+  "en": {
+    "explanations": {
+      "timing_flaky": "The test acts before the element is ready. The click runs while the page is still loading, so the wait times out on slower runs.",
+      "locator": "The locator no longer matches any element. The element was renamed or moved, so the lookup fails.",
+      "product_bug": "The application returns a different result than the test case expects. The test steps are right, so this is a product bug."
+    },
+    "fix": "expect(page.get_by_role(\"button\", name=\"Apply\")).to_be_enabled()\npage.get_by_role(\"button\", name=\"Apply\").click()",
+    "steps": "1. Report the difference as a bug with the steps, expected and actual result.\n2. Keep the test failing until the fix ships.",
+    "howToVerify": "Run the test 10 times locally and once in CI; it should pass every time.",
+    "prevention": "Use web-first assertions and role-based locators instead of fixed waits and CSS selectors."
+  },
+  "pl": {
+    "explanations": {
+      "timing_flaky": "Test działa, zanim element jest gotowy. Kliknięcie następuje, gdy strona wciąż się ładuje, więc przy wolniejszym przebiegu czekanie kończy się timeoutem.",
+      "locator": "Lokator nie pasuje już do żadnego elementu. Element zmienił nazwę albo miejsce, więc wyszukiwanie się nie udaje.",
+      "product_bug": "Aplikacja zwraca inny wynik, niż oczekuje przypadek testowy. Kroki testu są poprawne, więc to błąd produktu."
+    },
+    "fix": "expect(page.get_by_role(\"button\", name=\"Apply\")).to_be_enabled()\npage.get_by_role(\"button\", name=\"Apply\").click()",
+    "steps": "1. Zgłoś różnicę jako błąd z krokami, oczekiwanym i rzeczywistym wynikiem.\n2. Zostaw test czerwony do czasu poprawki.",
+    "howToVerify": "Uruchom test 10 razy lokalnie i raz w CI; za każdym razem powinien przejść.",
+    "prevention": "Używaj asercji web-first i lokatorów opartych na rolach zamiast stałych czekań i selektorów CSS."
+  }
+}
