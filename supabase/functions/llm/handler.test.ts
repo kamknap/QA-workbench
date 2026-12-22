@@ -813,13 +813,47 @@ Deno.test("codegen.generate retries when a test case has no test", async () => {
   assertEquals(f.calls.length, 2)
 })
 
-Deno.test("codegen.generate retries when there is no HTML and no placeholder", async () => {
-  const f = fake({ cases, provider: codeAnswer([TEST_FILE], ["w"]) })
-  assertEquals(
-    (await (await handle(codegenReq(), f.deps)).json()).error.code,
-    "invalid_model_output",
-  )
+Deno.test("codegen.generate retries when ids are invented without a structure", async () => {
+  const file = { ...TEST_FILE, content: TEST_FILE.content + 'page.get_by_test_id("apply")\n' }
+  const f = fake({ cases, provider: codeAnswer([file], ["w"]) })
+  const err = (await (await handle(codegenReq(), f.deps)).json()).error
+  assertEquals(err.code, "invalid_model_output")
+  // The reason of the last refused answer travels as the error's detail.
+  assertEquals(err.detail, "no structure was given but the code uses ids apply")
   assertEquals(f.calls.length, 2)
+})
+
+Deno.test("codegen.generate accepts role locators without a structure and adds a warning", async () => {
+  const file = {
+    path: "tests/test_cart.py",
+    content: 'def test_tc_001(page):\n    page.get_by_role("button", name="Apply").click()\n\n' +
+      'def test_b(page):\n    """TC-002: b"""\n',
+  }
+  const f = fake({ cases, provider: codeAnswer([file]) })
+  const body = await (await handle(codegenReq({}, "pl"), f.deps)).json()
+  assertEquals(f.calls.length, 1)
+  assertEquals(body.data.locatorWarnings.length, 1)
+  assert(body.data.locatorWarnings[0].startsWith("Nie wklejono struktury"))
+})
+
+Deno.test("codegen.generate accepts an empty pages/__init__.py", async () => {
+  const f = fake({
+    cases,
+    provider: codeAnswer([{ path: "pages/__init__.py", content: "" }, TEST_FILE]),
+  })
+  const res = await handle(codegenReq({ structure: HTML }), f.deps)
+  assertEquals(res.status, 200)
+  assertEquals(f.calls.length, 1)
+})
+
+Deno.test("an invalid output shape names the failing field in the detail", async () => {
+  const f = fake({
+    cases,
+    provider: codeAnswer([{ path: "tests/test_a.py", content: 7 as never }]),
+  })
+  const err = (await (await handle(codegenReq({ structure: HTML }), f.deps)).json()).error
+  assertEquals(err.code, "invalid_model_output")
+  assert(err.detail.startsWith("files.0.content:"), err.detail)
 })
 
 Deno.test("codegen.generate retries on a bad path and drops requirements.txt", async () => {

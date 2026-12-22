@@ -88,6 +88,8 @@ export function TestCodePage() {
     [html, htmlInput],
   )
   const isWeb = target === "web"
+  // HTML and page source XML must contain markup; a pasted URL is a common slip.
+  const notMarkup = target !== "windows" && html.trim() !== "" && !/<[a-zA-Z]/.test(html)
   const ids = source === "saved" ? picked.filter((id) => testCases.some((c) => c.id === id)) : []
   const text = source === "text" ? scenario.trim() : ""
 
@@ -127,7 +129,8 @@ export function TestCodePage() {
   if (!project) return projectLoading ? null : <NoProjectState />
 
   const urlOk = !isWeb || baseUrl.trim() === "" || isUrl(baseUrl.trim())
-  const canGenerate = (ids.length > 0 || text !== "") && cleaned.length <= MAX_STRUCTURE && urlOk
+  const canGenerate =
+    (ids.length > 0 || text !== "") && cleaned.length <= MAX_STRUCTURE && urlOk && !notMarkup
   const q = query.trim().toLowerCase()
   const visible = q
     ? testCases.filter((c) => c.key.toLowerCase().includes(q) || c.title.toLowerCase().includes(q))
@@ -258,28 +261,31 @@ export function TestCodePage() {
                     value={html}
                     onChange={(e) => setHtml(e.target.value)}
                     placeholder={t(`code.structurePlaceholder.${target}`)}
-                    className="font-mono text-[12px]"
+                    className="max-h-60 overflow-y-auto font-mono text-[12px]"
                     aria-describedby="code-html-hint"
+                    aria-invalid={notMarkup || cleaned.length > MAX_STRUCTURE}
                     data-testid="code-html"
                   />
                   <p
                     id="code-html-hint"
                     className={
-                      cleaned.length > MAX_STRUCTURE
+                      cleaned.length > MAX_STRUCTURE || notMarkup
                         ? "text-[12px] text-destructive"
                         : "text-[12px] text-muted-foreground"
                     }
                     data-testid="code-html-hint"
                   >
-                    {!html.trim()
-                      ? t("code.htmlHint")
-                      : htmlInput
-                        ? t("code.htmlCleaned", {
-                            sent: cleaned.length,
-                            pasted: html.length,
-                            max: MAX_STRUCTURE,
-                          })
-                        : t("code.structureCount", { sent: cleaned.length, max: MAX_STRUCTURE })}
+                    {notMarkup
+                      ? t(htmlInput ? "code.notHtml" : "code.notXml")
+                      : !html.trim()
+                        ? t("code.htmlHint")
+                        : htmlInput
+                          ? t("code.htmlCleaned", {
+                              sent: cleaned.length,
+                              pasted: html.length,
+                              max: MAX_STRUCTURE,
+                            })
+                          : t("code.structureCount", { sent: cleaned.length, max: MAX_STRUCTURE })}
                   </p>
                 </div>
 

@@ -276,7 +276,8 @@ export type CodegenInput = z.input<typeof codegenInputSchema>
 
 export const codeFileSchema = z.object({
   path: z.string().trim().min(1).max(120),
-  content: z.string().min(1).max(30000),
+  /** May be empty (pages/__init__.py). */
+  content: z.string().max(30000),
 })
 
 /** Paths, test case keys and locators are checked against the input by the task. */

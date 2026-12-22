@@ -7,6 +7,7 @@ import {
   pathProblems,
   TARGET_INFO,
   unknownIds,
+  usedIds,
 } from "../../_shared/codegen.ts"
 import { commonRules, inputBlock, projectContextBlock } from "../prompt.ts"
 import type { SelectedTestCase, TaskDefinition } from "./types.ts"
@@ -168,7 +169,7 @@ export const codegenGenerate: TaskDefinition<"codegen.generate"> = {
         tp.pages,
         `- tests/test_<feature>.py: one test function per test case, named test_<what_it_checks>, with the test case key and title in its docstring (for example """TC-003: Reject an expired code"""). ${tp.asserts}`,
         tp.conftest(app),
-        "- pages/__init__.py may be empty. Do not return requirements.txt, README or any non-.py file.",
+        "- pages/__init__.py with a one-line comment. Return at most 8 files. Do not return requirements.txt, README or any non-.py file.",
         tp.locators,
         hasStructure
           ? `Take locators only from the ${tp.structureName} in <input name="structure">. If an element a step needs is not in it, put the placeholder string ${p} in place of the locator value (for example ${tp.placeholderExample}) and add a locatorWarnings entry naming the element.`
@@ -206,29 +207,43 @@ export const codegenGenerate: TaskDefinition<"codegen.generate"> = {
     )
     const problems = pathProblems(files)
     if (problems.length > 0) return { ok: false, error: problems.join("; ") }
+    // Each selected case must map to a test: its key in any test file, in the
+    // docstring ("TC-003") or the function name ("tc_003").
     const tests = files.filter((f) => isTestFile(f.path)).map((f) => f.content).join("\n")
-    const missing = testCases.map((c) => c.key).filter((k) => !tests.includes(k))
+      .toLowerCase()
+    const missing = testCases.map((c) => c.key).filter((k) =>
+      !tests.includes(k.toLowerCase()) && !tests.includes(k.toLowerCase().replace("-", "_"))
+    )
     if (missing.length > 0) {
       return { ok: false, error: `no test names test case ${missing.join(", ")}` }
     }
     const code = files.map((f) => f.content).join("\n")
     const warnings = [...output.locatorWarnings]
+    const framework = TARGET_INFO[input.target].framework
+    const pl = outputLanguage === "pl"
     if (input.structure === "") {
-      if (!code.includes(LOCATOR_PLACEHOLDER)) {
+      // Without a structure the model cannot know ids: an id-based locator that is
+      // not a placeholder is invented. Role, label and text locators taken from the
+      // test case wording are allowed.
+      const invented = usedIds(code, framework).filter((id) => !id.includes(LOCATOR_PLACEHOLDER))
+      if (invented.length > 0) {
         return {
           ok: false,
-          error: `no structure was given but the code has no ${LOCATOR_PLACEHOLDER}`,
+          error: `no structure was given but the code uses ids ${invented.slice(0, 3).join(", ")}`,
         }
       }
       if (warnings.length === 0) {
-        return { ok: false, error: "placeholder locators without a locator warning" }
+        warnings.push(
+          pl
+            ? "Nie wklejono struktury ekranu, więc lokatory są zgadnięte z opisu kroków. Sprawdź je albo wklej strukturę."
+            : "No screen structure was pasted, so the locators are guesses from the step wording. Check them or paste the structure.",
+        )
       }
     } else {
-      const framework = TARGET_INFO[input.target].framework
       for (const id of unknownIds(files, input.structure, framework)) {
         if (id.includes(LOCATOR_PLACEHOLDER)) continue
         warnings.push(
-          outputLanguage === "pl"
+          pl
             ? `${ID_NAMES[framework]} "${id}" nie występuje we wklejonej strukturze.`
             : `${ID_NAMES[framework]} "${id}" is not in the structure you pasted.`,
         )

@@ -99,6 +99,12 @@ export function GenerateError({
       <p className="text-sm text-muted-foreground">
         {known ? t(`errors.${known}`, { ...LLM_LIMITS }) : message}
       </p>
+      {code === "invalid_model_output" && limit?.detail && (
+        <p className="text-xs break-words text-muted-foreground" data-testid="invalid-detail">
+          {t("errors.invalid_model_output.detail")}:{" "}
+          <code className="font-mono">{limit.detail}</code>
+        </p>
+      )}
       <div>
         <Button variant="outline" size="sm" onClick={onRetry} data-testid="retry-generate">
           {t("gen.tryAgain")}

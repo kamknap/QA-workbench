@@ -137,7 +137,22 @@ def test_invalid_output_shows_try_again(page: Page, project: dict) -> None:
     page.get_by_test_id("code-scenario").fill("#fail this")
     page.get_by_test_id("code-generate").click()
     expect(page.get_by_test_id("generate-error")).to_contain_text("The model returned an invalid result")
+    # The reason the function refused the answer is shown, so a failure can be traced.
+    expect(page.get_by_test_id("invalid-detail")).to_contain_text("files:")
     expect(page.get_by_test_id("retry-generate")).to_be_visible()
+
+
+def test_url_in_the_html_field_is_caught(page: Page, project: dict) -> None:
+    page.goto("/code")
+    page.get_by_role("tab", name="Scenario text").click()
+    page.get_by_test_id("code-scenario").fill("Open the home page")
+    page.get_by_test_id("code-html").fill("https://x.com/home?lang=pl")
+    expect(page.get_by_test_id("code-html-hint")).to_contain_text("doesn't look like HTML")
+    expect(page.get_by_test_id("code-html")).to_have_attribute("aria-invalid", "true")
+    expect(page.get_by_test_id("code-generate")).to_be_disabled()
+    page.get_by_test_id("code-html").fill("")
+    page.get_by_test_id("code-base-url").fill("https://x.com/home?lang=pl")
+    expect(page.get_by_test_id("code-generate")).to_be_enabled()
 
 
 def test_confidential_project_blocks_code_generation(page: Page, user: SupabaseUser) -> None:
@@ -314,3 +329,26 @@ def test_target_must_match_platform_and_framework(user: SupabaseUser, project: d
               "result": {"assumptions": [], "locatorWarnings": []}},
     )
     assert res.status == 400, res.text()
+
+
+def test_whole_page_html_fits_after_cleanup(page: Page, project: dict) -> None:
+    row = (
+        '<div class="css-175oi2r r-18u37iz" style="display:flex"><div class="css-1rynq56">'
+        '<article role="article" data-testid="tweet"><span class="css-1jxf684">' + "Post text " * 30 +
+        '</span><button aria-label="Like" data-testid="like" class="css-18t94o4"><svg viewBox="0 0 24 24">'
+        '<path d="M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09"/></svg></button></article></div></div>'
+    )
+    big = "<html><head><style>" + ".x{}" * 10000 + "</style></head><body>" + row * 300 + "</body></html>"
+    assert len(big) > 200_000
+    page.goto("/code")
+    page.get_by_role("tab", name="Scenario text").click()
+    page.get_by_test_id("code-scenario").fill("Like the first post")
+    field = page.get_by_test_id("code-html")
+    field.fill(big)
+    expect(page.get_by_test_id("code-html-hint")).to_contain_text(f"of {len(big)} characters are sent")
+    expect(field).not_to_have_attribute("aria-invalid", "true")
+    # The field scrolls instead of growing with the paste.
+    assert field.bounding_box()["height"] < 400
+    generate(page)
+    page.get_by_test_id("file-tab-pages/app_page.py").click()
+    expect(page.get_by_test_id("code-view")).to_contain_text('get_by_test_id("tweet")')

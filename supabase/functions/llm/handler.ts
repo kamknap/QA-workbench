@@ -110,6 +110,14 @@ export class LlmFailure extends Error {
   }
 }
 
+/** Zod issues as one short line: "files.0.content: Too small…; …". */
+export function issuesText(issues: { path: PropertyKey[]; message: string }[]): string {
+  return issues
+    .slice(0, 3)
+    .map((i) => `${i.path.map(String).join(".") || "(root)"}: ${i.message}`)
+    .join("; ")
+}
+
 const fail = (e: LlmFailure) => {
   const error: LlmErrorBody = { code: e.code, message: e.message }
   if (e.retryAfter !== undefined) error.retryAfter = e.retryAfter
@@ -373,6 +381,8 @@ async function run(
   const fallback = deps.fallbackProvider ?? null
   const breaker = deps.breaker
   let active = fallback && breaker && deps.now() < breaker.until ? fallback : provider
+  // Why the last answer was refused, for the logs and the error's detail.
+  let invalidReason = ""
   for (let attempt = 0; attempt < 2 && data === undefined; attempt++) {
     let result
     try {
@@ -394,7 +404,10 @@ async function run(
         },
       )
     } catch (e) {
-      if (e instanceof UnparseableOutputError) continue
+      if (e instanceof UnparseableOutputError) {
+        invalidReason = "the answer was not valid JSON"
+        continue
+      }
       if (e instanceof ProviderError && RETRYABLE.has(e.status)) {
         if (fallback && active !== fallback) {
           // Skip the main model for a while instead of waiting on it again.
@@ -410,15 +423,26 @@ async function run(
     inputTokens += result.usage.inputTokens
     outputTokens += result.usage.outputTokens
     const parsed = contract.output.safeParse(result.json)
-    if (!parsed.success) continue
+    if (!parsed.success) {
+      invalidReason = issuesText(parsed.error.issues)
+      console.error(`llm ${name}: invalid output (attempt ${attempt + 1}): ${invalidReason}`)
+      continue
+    }
     // deno-lint-ignore no-explicit-any
     const checked = (task as any).check?.(ctx, parsed.data) ?? { ok: true, output: parsed.data }
     if (checked.ok) data = checked.output
+    else {
+      invalidReason = checked.error
+      console.error(`llm ${name}: check failed (attempt ${attempt + 1}): ${invalidReason}`)
+    }
   }
   if (data === undefined) {
     throw new LlmFailure(
       "invalid_model_output",
       "The model's answer did not match the expected format, also after one automatic retry.",
+      undefined,
+      undefined,
+      invalidReason.slice(0, 300) || undefined,
     )
   }
 

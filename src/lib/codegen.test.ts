@@ -143,6 +143,34 @@ describe("cleanHtml", () => {
   })
 })
 
+describe("cleanHtml on a whole page", () => {
+  it("keeps only what locators use, so a large page fits the limit", () => {
+    const tweet = (i: number) =>
+      `<div class="css-175oi2r r-18u37iz r-1wbh5a2"><div class="css-1rynq56 r-bcqeeo" style="color:#fff">` +
+      `<article role="article" data-testid="tweet" aria-labelledby="id__${i}"><span class="css-1jxf684">` +
+      `<span>${"Long post text ".repeat(20)}</span></span>` +
+      `<button aria-label="Like" data-testid="like" class="css-18t94o4 r-1777fci"><svg viewBox="0 0 24 24"><g><path d="M16.697 5.5c-1.222-.06-2.679.51-3.89 2.16l-.805 1.09-.806-1.09C9.984 6.01 8.526 5.44 7.304 5.5"/></g></svg></button>` +
+      `<div aria-hidden="true" class="css-hidden">hidden counter</div></article></div></div>`
+    const page = `<!DOCTYPE html><html><head><style>${".x{}".repeat(5000)}</style><script>${"var a=1;".repeat(5000)}</script></head><body>${Array.from({ length: 200 }, (_, i) => tweet(i)).join("")}</body></html>`
+    const out = cleanHtml(page)
+    expect(page.length).toBeGreaterThan(150_000)
+    expect(out.length).toBeLessThan(30_000)
+    expect(out).toContain('<article role="article" data-testid="tweet" aria-labelledby="id__0">')
+    expect(out).toContain('<button aria-label="Like" data-testid="like">')
+    for (const gone of ["class=", "style=", "css-", "<path", "hidden counter", "var a", ".x{}"]) {
+      expect(out).not.toContain(gone)
+    }
+    // Long texts are shortened, bare wrappers are gone.
+    expect(out).toContain("Long post text Long post text")
+    expect(out).toContain("…")
+    expect(out).not.toContain("<div>")
+    expect(out).not.toContain("<span>")
+    // A feed of 200 posts keeps 3 and says how many were left out.
+    expect(out.match(/data-testid="tweet"/g)).toHaveLength(3)
+    expect(out).toContain("<!-- 197 more like the above -->")
+  })
+})
+
 describe("runSteps", () => {
   it("names the tools each target needs", () => {
     expect(runSteps("web")).toContain("playwright install chromium")

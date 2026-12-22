@@ -185,3 +185,25 @@ def test_requirement_of_another_user_is_rejected(
         assert res.json()["error"]["code"] == "bad_request"
     finally:
         other_user.delete_project(theirs["id"])
+
+
+def test_discard_all_drafts_after_confirming(page: Page, project: dict, user: SupabaseUser) -> None:
+    steps = [{"action": "Open the cart", "data": "", "expected": "The cart is shown"}]
+    for i, status in enumerate(["approved", "draft", "draft"], start=1):
+        user.insert("test_cases", {"project_id": project["id"], "key": f"TC-00{i}", "title": f"Case {i}",
+                                   "steps": steps, "status": status, "generated": True})
+    page.goto("/scenarios")
+    expect(cards(page)).to_have_count(2)
+
+    page.get_by_test_id("discard-all").click()
+    dialog = page.get_by_test_id("discard-all-dialog")
+    expect(dialog).to_contain_text("Discard 2 drafts?")
+    dialog.get_by_role("button", name="Cancel").click()
+    expect(cards(page)).to_have_count(2)
+
+    page.get_by_test_id("discard-all").click()
+    page.get_by_test_id("confirm-discard-all").click()
+    expect(page.get_by_text("2 drafts discarded")).to_be_visible()
+    expect(cards(page)).to_have_count(0)
+    rows = user.select("test_cases", f"project_id=eq.{project['id']}")
+    assert [(r["key"], r["status"]) for r in rows] == [("TC-001", "approved")]

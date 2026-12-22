@@ -118,6 +118,10 @@ export const pl: Messages<typeof en> = {
   "code.locatorWarnings": "Ostrzeżenia o lokatorach",
   "code.noCases": "Brak zapisanych przypadków testowych. Dodaj je w",
   "code.noHistory": "Brak wygenerowanego kodu.",
+  "code.notHtml":
+    "To nie wygląda na HTML. Wklej HTML strony (DevTools → Copy outerHTML), a adres wpisz w polu „Adres aplikacji”.",
+  "code.notXml":
+    "To nie wygląda na page source XML. Skopiuj go z Appium Inspector albo driver.page_source.",
   "code.openGeneration": "Otwórz kod dla {label}",
   "code.picked": "Wybrano {n} z {max}",
   "code.savedCases": "Zapisane przypadki",
@@ -186,6 +190,7 @@ export const pl: Messages<typeof en> = {
   "errors.forbidden.title": "To konto nie może używać AI",
   "errors.invalid_model_output":
     "Wynik nie miał oczekiwanego formatu, także po jednej automatycznej próbie.",
+  "errors.invalid_model_output.detail": "Powód",
   "errors.invalid_model_output.title": "Model zwrócił niepoprawny wynik",
   "errors.limit.daily":
     "Dzienny limit Gemini dla tego modelu jest wyczerpany. Spróbuj jutro albo sprawdź zużycie w Google AI Studio.",
@@ -455,7 +460,22 @@ export const pl: Messages<typeof en> = {
   "sc.depthHint.thorough":
     "10–20 przypadków: ścieżki, negatywne, granice, uprawnienia i nietypowe stany.",
   "sc.description": "Generuj przypadki testowe technikami ISTQB, a potem przejrzyj je po kolei.",
+  "sc.discardAll": "Odrzuć wszystkie",
+  "sc.discardAllBody":
+    "Wszystkie szkice czekające na przegląd zostaną usunięte. Zaakceptowane przypadki zostają w bibliotece.",
+  "sc.discardAllTitle": {
+    one: "Odrzucić {count} szkic?",
+    few: "Odrzucić {count} szkice?",
+    many: "Odrzucić {count} szkiców?",
+    other: "Odrzucić {count} szkicu?",
+  },
   "sc.discarded": "Odrzucono {key}",
+  "sc.discardedAll": {
+    one: "Odrzucono {count} szkic",
+    few: "Odrzucono {count} szkice",
+    many: "Odrzucono {count} szkiców",
+    other: "Odrzucono {count} szkicu",
+  },
   "sc.emptyBody":
     "Wybierz wymagania albo wklej opis, zaznacz techniki i naciśnij Generuj albo dodaj przypadek ręcznie. Wygenerowane szkice czekają tu na przegląd, a wszystkie przypadki są w zakładce",
   "sc.emptyTitle": "Brak scenariuszy",

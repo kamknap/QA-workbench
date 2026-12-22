@@ -34,36 +34,135 @@ export function zipFiles(files: CodeFile[], root: string): Uint8Array {
   })
 }
 
-const DROP_ELEMENTS = "script, style, noscript, template, link, meta, iframe, object, embed"
+const DROP_ELEMENTS =
+  "head, script, style, noscript, template, link, meta, iframe, object, embed, canvas, video, audio, picture source, [hidden], [aria-hidden='true']"
 const KEEP_DATA = /^data-(testid|test|qa|cy|test-id)$/
+/** Attributes a locator can use; everything else (classes, styles, handlers) goes. */
+const KEEP_ATTRS = new Set([
+  "id",
+  "name",
+  "type",
+  "role",
+  "for",
+  "placeholder",
+  "title",
+  "alt",
+  "href",
+  "value",
+  "disabled",
+  "checked",
+  "selected",
+  "readonly",
+  "required",
+  "multiple",
+  "contenteditable",
+  "label",
+])
+const KEEP_ARIA =
+  /^aria-(label|labelledby|checked|selected|expanded|pressed|disabled|current|invalid|required)$/
+/** Wrappers that carry nothing for locators once their attributes are gone. */
+const UNWRAP = new Set([
+  "DIV",
+  "SPAN",
+  "SECTION",
+  "ARTICLE",
+  "MAIN",
+  "FONT",
+  "B",
+  "I",
+  "EM",
+  "STRONG",
+  "SMALL",
+])
+const MAX_TEXT = 80
+const MAX_ATTR = 120
+
+/** How many items of a repeated list stay; the rest become one comment. */
+const KEEP_REPEATS = 3
+
+/** Same tag, same locator attributes (values of test ids and roles included), same child tags. */
+const shapeOf = (el: Element): string =>
+  [
+    el.tagName,
+    ...[...el.attributes]
+      .filter((a) => a.name !== "id" && !a.name.startsWith("aria-label"))
+      .map((a) => (KEEP_DATA.test(a.name) || a.name === "role" ? `${a.name}=${a.value}` : a.name))
+      .sort(),
+    "|",
+    ...[...el.children].map((c) => c.tagName),
+  ].join(" ")
 
 /**
- * Shrinks a pasted HTML/DOM snippet to what locators need: drops scripts, styles,
- * comments, SVG drawing details, inline styles, event handlers, inline images
- * and data attributes other than test ids. Returns the cleaned HTML.
+ * Lists (feeds, table rows, menus) repeat one shape many times; locators need
+ * only a few of them. Keeps the first items of each run and leaves a comment
+ * with the number removed.
+ */
+function collapseRepeats(root: Element) {
+  for (const parent of [root, ...root.querySelectorAll("*")]) {
+    let run: Element[] = []
+    const flush = () => {
+      if (run.length > KEEP_REPEATS) {
+        const extra = run.slice(KEEP_REPEATS)
+        extra[0]!.before(
+          parent.ownerDocument.createComment(` ${extra.length} more like the above `),
+        )
+        extra.forEach((el) => el.remove())
+      }
+      run = []
+    }
+    for (const child of [...parent.children]) {
+      if (run.length > 0 && shapeOf(child) !== shapeOf(run[0]!)) flush()
+      run.push(child)
+    }
+    flush()
+  }
+}
+
+const keepAttr = (name: string) =>
+  KEEP_ATTRS.has(name) || KEEP_ARIA.test(name) || KEEP_DATA.test(name)
+
+/**
+ * Shrinks pasted HTML to what locators need, so a whole page fits the limit:
+ * drops scripts, styles, comments, hidden parts and media; keeps only attributes
+ * a locator can use (ids, names, roles, labels, test ids; never classes or
+ * styles); unwraps bare div/span wrappers; shortens long texts and values; empties
+ * SVGs; keeps only the first items of long repeated lists. Returns the cleaned HTML.
  */
 export function cleanHtml(html: string): string {
-  const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html")
+  const doc = new DOMParser().parseFromString(html, "text/html")
   const body = doc.body
   body.querySelectorAll(DROP_ELEMENTS).forEach((el) => el.remove())
   body.querySelectorAll("svg").forEach((svg) => svg.replaceChildren())
-  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_COMMENT)
+  const walker = doc.createTreeWalker(body, NodeFilter.SHOW_COMMENT | NodeFilter.SHOW_TEXT)
   const comments: Node[] = []
-  while (walker.nextNode()) comments.push(walker.currentNode)
-  comments.forEach((c) => c.parentNode?.removeChild(c))
-  body.querySelectorAll("*").forEach((el) => {
-    for (const { name, value } of [...el.attributes]) {
-      const drop =
-        name === "style" ||
-        name.startsWith("on") ||
-        name === "srcset" ||
-        (name.startsWith("data-") && !KEEP_DATA.test(name)) ||
-        ((name === "src" || name === "href") && value.startsWith("data:")) ||
-        (value.length > 200 && !name.startsWith("aria-") && name !== "id" && name !== "name")
-      if (drop) el.removeAttribute(name)
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (node.nodeType === Node.COMMENT_NODE) comments.push(node)
+    else {
+      const text = (node.nodeValue ?? "").replace(/\s+/g, " ")
+      node.nodeValue = text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT).trimEnd()}…` : text
     }
-  })
-  return body.innerHTML.replace(/\n\s*\n+/g, "\n").trim()
+  }
+  comments.forEach((c) => c.parentNode?.removeChild(c))
+  for (const el of [...body.querySelectorAll("*")]) {
+    for (const { name, value } of [...el.attributes]) {
+      if (!keepAttr(name) || value.startsWith("data:") || value.startsWith("javascript:")) {
+        el.removeAttribute(name)
+      } else if (value.length > MAX_ATTR && name !== "id" && !name.startsWith("data-")) {
+        el.setAttribute(name, `${value.slice(0, MAX_ATTR)}…`)
+      }
+    }
+  }
+  // Deepest first, so a chain of bare wrappers collapses into its content.
+  for (const el of [...body.querySelectorAll("*")].reverse()) {
+    if (UNWRAP.has(el.tagName) && el.attributes.length === 0) el.replaceWith(...el.childNodes)
+  }
+  collapseRepeats(body)
+  return body.innerHTML
+    .replace(/>\s+</g, "> <")
+    .replace(/\s{2,}/g, " ")
+    .replace(/> </g, ">\n<")
+    .trim()
 }
 
 /** Structure inputs that are HTML and get cleaned before sending. */
