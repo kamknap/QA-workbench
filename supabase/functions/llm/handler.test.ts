@@ -967,3 +967,77 @@ Deno.test("codegen.generate rejects an unknown target", async () => {
   assertEquals(res.status, 400)
   assertEquals(f.calls.length, 0)
 })
+
+// ---- debug.analyze ------------------------------------------------------------
+
+const ERROR = `TimeoutError: Locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for get_by_role("button", name="Apply")`
+const debugReq = (input: Record<string, unknown> = {}, outputLanguage = "en") =>
+  post({
+    task: "debug.analyze",
+    projectId: PROJECT_ID,
+    outputLanguage,
+    input: {
+      platform: "web",
+      code: 'page.get_by_role("button", name="Apply").click()',
+      error: ERROR,
+      ...input,
+    },
+  })
+
+const debugAnswer = (evidence: string[]): LLMProvider => ({
+  model: "m",
+  mock: false,
+  generate: () =>
+    Promise.resolve({
+      json: {
+        category: "timing_flaky",
+        confidence: 0.7,
+        explanation: "e",
+        evidence,
+        fixKind: "code",
+        fix: "x",
+        howToVerify: "v",
+        prevention: "p",
+      },
+      usage: { inputTokens: 1, outputTokens: 1 },
+    }),
+})
+
+Deno.test("debug.analyze returns a diagnosis whose evidence is in the input", async () => {
+  const f = fake({})
+  const res = await handle(debugReq({}, "pl"), f.deps)
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  assertEquals(body.data.category, "timing_flaky")
+  assertEquals(body.data.evidence, ["TimeoutError: Locator.click: Timeout 30000ms exceeded."])
+  assert(body.data.explanation.startsWith("Test działa"))
+  assert(promptText(f.calls[0]).includes('<input name="error">\nTimeoutError'))
+  assert(f.calls[0].system.includes("Playwright"))
+})
+
+Deno.test("debug.analyze accepts evidence from the code or logs, ignoring case and spacing", async () => {
+  const f = fake({
+    provider: debugAnswer(['PAGE.get_by_role("button",   name="Apply")', "retry 3"]),
+  })
+  const res = await handle(debugReq({ logs: "worker 1: retry 3 of 3" }), f.deps)
+  assertEquals(res.status, 200)
+  assertEquals(f.calls.length, 1)
+})
+
+Deno.test("debug.analyze retries when evidence is not in the input, then names it", async () => {
+  const f = fake({ provider: debugAnswer(["NullPointerException in Checkout"]) })
+  const err = (await (await handle(debugReq(), f.deps)).json()).error
+  assertEquals(err.code, "invalid_model_output")
+  assertEquals(err.detail, "evidence not found in the input: NullPointerException in Checkout")
+  assertEquals(f.calls.length, 2)
+})
+
+Deno.test("debug.analyze needs an error and is refused for a confidential project", async () => {
+  const f = fake({})
+  assertEquals((await handle(debugReq({ error: " " }), f.deps)).status, 400)
+  const g = fake({ projectRow: project({ is_confidential: true }) })
+  assertEquals((await (await handle(debugReq(), g.deps)).json()).error.code, "confidential_project")
+  assertEquals(f.calls.length + g.calls.length, 0)
+})

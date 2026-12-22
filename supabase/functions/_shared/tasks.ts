@@ -290,6 +290,53 @@ export const codegenOutputSchema = z.object({
 })
 export type CodegenOutput = z.infer<typeof codegenOutputSchema>
 
+// ---- debug.analyze (SPEC 5.7) ---------------------------------------------------
+
+export const MAX_DEBUG_CODE = 20000
+export const MAX_DEBUG_ERROR = 10000
+export const MAX_DEBUG_LOGS = 10000
+
+export const debugCategorySchema = z.enum([
+  "timing_flaky",
+  "locator",
+  "test_data",
+  "environment",
+  "product_bug",
+  "test_logic",
+])
+export type DebugCategory = z.infer<typeof debugCategorySchema>
+
+export const debugAnalyzeInputSchema = z
+  .object({
+    platform: z.enum(["web", "desktop", "mobile"]),
+    /** The failing test's code (optional). */
+    code: z.string().trim().max(MAX_DEBUG_CODE).default(""),
+    /** Error message or stack trace (required). */
+    error: z.string().trim().min(1).max(MAX_DEBUG_ERROR),
+    /** Logs around the failure (optional). */
+    logs: z.string().trim().max(MAX_DEBUG_LOGS).default(""),
+    /** One optional project screenshot of the failure. */
+    assetIds: z.array(z.uuid()).max(1).default([]),
+  })
+  .strict()
+export type DebugAnalyzeInput = z.input<typeof debugAnalyzeInputSchema>
+
+/** Evidence quotes are checked against the code, error and logs by the task. */
+export const debugAnalyzeOutputSchema = z.object({
+  category: debugCategorySchema,
+  /** 0 (a guess) to 1 (certain). */
+  confidence: z.number().min(0).max(1),
+  explanation: z.string().trim().min(1).max(2000),
+  /** Exact lines or phrases from the input that support the diagnosis. */
+  evidence: z.array(z.string().trim().min(1).max(500)).min(1).max(6),
+  /** "code": fix is Python code (English); "steps": fix is a list of steps. */
+  fixKind: z.enum(["code", "steps"]),
+  fix: z.string().trim().min(1).max(8000),
+  howToVerify: z.string().trim().min(1).max(1000),
+  prevention: z.string().trim().min(1).max(1000),
+})
+export type DebugAnalysis = z.infer<typeof debugAnalyzeOutputSchema>
+
 // ---- registry ---------------------------------------------------------------
 
 export const taskContracts = {
@@ -317,6 +364,11 @@ export const taskContracts = {
   "codegen.generate": {
     input: codegenInputSchema,
     output: codegenOutputSchema,
+    needsProject: true,
+  },
+  "debug.analyze": {
+    input: debugAnalyzeInputSchema,
+    output: debugAnalyzeOutputSchema,
     needsProject: true,
   },
 } as const

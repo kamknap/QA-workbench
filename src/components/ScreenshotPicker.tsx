@@ -11,6 +11,7 @@ export function ScreenshotPicker({
   label,
   emptyText,
   columns = 4,
+  max = MAX_IMAGES,
 }: {
   assets: ProjectAsset[]
   selected: string[]
@@ -18,13 +19,15 @@ export function ScreenshotPicker({
   label: string
   emptyText: string
   columns?: 3 | 4
+  /** At most this many; with 1, picking another screenshot replaces the choice. */
+  max?: number
 }) {
   return (
     <fieldset className="grid gap-1.5" data-testid="screenshot-picker">
       <legend className="mb-1.5 text-[13px] font-medium text-muted-foreground">
         {label}{" "}
         <span className="font-normal text-muted-foreground">
-          ({selected.length}/{MAX_IMAGES})
+          ({selected.length}/{max})
         </span>
       </legend>
       {assets.length === 0 ? (
@@ -44,9 +47,11 @@ export function ScreenshotPicker({
                     onChange(
                       on
                         ? selected.filter((x) => x !== a.id)
-                        : selected.length < MAX_IMAGES
-                          ? [...selected, a.id]
-                          : selected,
+                        : max === 1
+                          ? [a.id]
+                          : selected.length < max
+                            ? [...selected, a.id]
+                            : selected,
                     )
                   }
                   className={cn(

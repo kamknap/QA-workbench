@@ -130,6 +130,54 @@ export type Database = {
           },
         ]
       }
+      debug_sessions: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          input: NonNullable<Json>
+          output_language: string
+          owner_id: string
+          platform: Database["public"]["Enums"]["platform"]
+          project_id: string
+          result: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          created_at?: string
+          id?: string
+          input: NonNullable<Json>
+          output_language?: string
+          owner_id?: string
+          platform: Database["public"]["Enums"]["platform"]
+          project_id: string
+          result: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          input?: NonNullable<Json>
+          output_language?: string
+          owner_id?: string
+          platform?: Database["public"]["Enums"]["platform"]
+          project_id?: string
+          result?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "debug_sessions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       generated_code: {
         Row: {
           created_at: string

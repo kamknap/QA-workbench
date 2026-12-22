@@ -45,7 +45,9 @@ export function BugReportPage() {
   const { project, isLoading } = useActiveProject()
   const { lang } = useOutputLanguage()
   const { t } = useI18n()
-  const [notes, setNotes] = useState("")
+  // "Create bug report" in Debug passes notes in the navigation state.
+  const prefill = (useLocation().state as { notes?: unknown } | null)?.notes
+  const [notes, setNotes] = useState(typeof prefill === "string" ? prefill : "")
   const [env, setEnv] = useState<string>(NO_ENV)
   const [device, setDevice] = useState<string>(NO_ENV)
   const [selected, setSelected] = useState<string[]>([])

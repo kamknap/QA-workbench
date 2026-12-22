@@ -8,6 +8,7 @@ import { DAY_MS, LLM_LIMITS } from "@shared/limits.ts"
 import {
   codeFileSchema,
   codegenOutputSchema,
+  debugAnalyzeOutputSchema,
   requirementReviewOutputSchema,
   type RequirementReview,
 } from "@shared/tasks.ts"
@@ -27,6 +28,7 @@ import {
   type Project,
   type ProjectAsset,
   type Requirement,
+  type DebugSessionRecord,
   type GeneratedCodeRecord,
   type RequirementReviewRecord,
   type RequirementTestLink,
@@ -223,6 +225,12 @@ async function listStorageFolder(prefix: string): Promise<string[]> {
   }
 }
 
+const savedDebugInputSchema = z.object({
+  code: z.string(),
+  error: z.string(),
+  logs: z.string(),
+  assetId: z.string().nullable(),
+})
 const savedCodeResultSchema = codegenOutputSchema.omit({ files: true })
 
 export const api = {
@@ -486,6 +494,52 @@ export const api = {
 
   deleteGeneratedCode: async (id: string): Promise<void> => {
     check(await supabase.from("generated_code").delete().eq("id", id))
+  },
+
+  listDebugSessions: async (projectId: string, limit = 20): Promise<DebugSessionRecord[]> =>
+    check(
+      await supabase
+        .from("debug_sessions")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ).flatMap((r) => {
+      // Rows are written from validated output; skip one that no longer parses.
+      const input = savedDebugInputSchema.safeParse(r.input)
+      const result = debugAnalyzeOutputSchema.safeParse(r.result)
+      if (!input.success || !result.success) return []
+      return [
+        {
+          id: r.id,
+          projectId: r.project_id,
+          platform: r.platform,
+          input: input.data,
+          result: result.data,
+          outputLanguage: r.output_language === "pl" ? ("pl" as const) : ("en" as const),
+          createdAt: r.created_at,
+        },
+      ]
+    }),
+
+  saveDebugSession: async (v: Omit<DebugSessionRecord, "id" | "createdAt">): Promise<string> =>
+    check<{ id: string }>(
+      await supabase
+        .from("debug_sessions")
+        .insert({
+          project_id: v.projectId,
+          platform: v.platform,
+          input: v.input,
+          result: v.result,
+          category: v.result.category,
+          output_language: v.outputLanguage,
+        })
+        .select("id")
+        .single(),
+    ).id,
+
+  deleteDebugSession: async (id: string): Promise<void> => {
+    check(await supabase.from("debug_sessions").delete().eq("id", id))
   },
 
   deleteRequirement: async (id: string): Promise<void> => {
