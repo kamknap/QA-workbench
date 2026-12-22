@@ -76,72 +76,225 @@ function mockReview(prompt: string, lang: "en" | "pl") {
 const inputOf = (prompt: string, name: string) =>
   new RegExp(`<input name="${name}">\\n([\\s\\S]*?)\\n</input>`).exec(prompt)?.[1] ?? ""
 
+type MockTarget = "web" | "electron" | "windows" | "android" | "ios"
+
+/** Structure attributes the mock reads ids from, per target. */
+const MOCK_ID_RE: Record<MockTarget, RegExp> = {
+  web: /data-testid="([^"]+)"/g,
+  electron: /data-testid="([^"]+)"/g,
+  windows: /auto_id="([^"]+)"/g,
+  android: /(?:content-desc|resource-id)="([^"]+)"/g,
+  ios: /\bname="([^"]+)"/g,
+}
+
+/** Page object, test header and conftest for each framework the mock writes. */
+function mockFrameworkFiles(target: MockTarget, loc: (i: number, label: string) => string) {
+  if (target === "windows") {
+    return {
+      page: [
+        "class MainWindow:",
+        "    def __init__(self, window) -> None:",
+        "        self.window = window",
+        `        self.submit_button = window.child_window(${
+          loc(0, "Submit")
+        }, control_type="Button")`,
+        `        self.result = window.child_window(${loc(1, "Result")}, control_type="Text")`,
+        "",
+        "    def submit(self) -> None:",
+        "        self.submit_button.click_input()",
+        "",
+      ],
+      testHead: "from pages.main_window import MainWindow",
+      fixture: "main_window",
+      body: [
+        "    app = MainWindow(main_window)",
+        "    app.submit()",
+        '    assert app.result.wait("visible").window_text()',
+      ],
+      pagePath: "pages/main_window.py",
+      conftest: [
+        "import os",
+        "",
+        "import pytest",
+        "from pywinauto import Application",
+        "",
+        'APP_PATH = os.environ.get("APP_PATH", r"C:\\Program Files\\YourApp\\YourApp.exe")',
+        "",
+        "",
+        "@pytest.fixture",
+        "def app():",
+        '    application = Application(backend="uia").start(APP_PATH)',
+        "    yield application",
+        "    application.kill()",
+        "",
+        "",
+        "@pytest.fixture",
+        "def main_window(app):",
+        "    window = app.top_window()",
+        '    window.wait("visible")',
+        "    return window",
+        "",
+      ],
+    }
+  }
+  if (target === "android" || target === "ios") {
+    const options = target === "android" ? "UiAutomator2Options" : "XCUITestOptions"
+    return {
+      page: [
+        "from appium.webdriver.common.appiumby import AppiumBy",
+        "from selenium.webdriver.support import expected_conditions as EC",
+        "from selenium.webdriver.support.ui import WebDriverWait",
+        "",
+        "",
+        "class MainScreen:",
+        `    SUBMIT = ${loc(0, "Submit")}`,
+        `    RESULT = ${loc(1, "Result")}`,
+        "",
+        "    def __init__(self, driver) -> None:",
+        "        self.driver = driver",
+        "        self.wait = WebDriverWait(driver, 10)",
+        "",
+        "    def submit(self) -> None:",
+        "        self.wait.until(EC.element_to_be_clickable(self.SUBMIT)).click()",
+        "",
+        "    def result_visible(self) -> bool:",
+        "        return self.wait.until(EC.visibility_of_element_located(self.RESULT)).is_displayed()",
+        "",
+      ],
+      testHead: "from pages.main_screen import MainScreen",
+      fixture: "driver",
+      body: [
+        "    screen = MainScreen(driver)",
+        "    screen.submit()",
+        "    assert screen.result_visible()",
+      ],
+      pagePath: "pages/main_screen.py",
+      conftest: [
+        "import os",
+        "",
+        "import pytest",
+        "from appium import webdriver",
+        `from appium.options.${target === "android" ? "android" : "ios"} import ${options}`,
+        "",
+        'APPIUM_URL = os.environ.get("APPIUM_URL", "http://127.0.0.1:4723")',
+        "",
+        "",
+        "@pytest.fixture",
+        "def driver():",
+        `    options = ${options}()`,
+        ...(target === "android"
+          ? [
+            '    options.app_package = os.environ.get("APP_PACKAGE", "com.example.app")',
+            '    options.app_activity = os.environ.get("APP_ACTIVITY", ".MainActivity")',
+          ]
+          : ['    options.bundle_id = os.environ.get("BUNDLE_ID", "com.example.app")']),
+        "    session = webdriver.Remote(APPIUM_URL, options=options)",
+        "    yield session",
+        "    session.quit()",
+        "",
+      ],
+    }
+  }
+  return {
+    page: [
+      "from playwright.sync_api import Page",
+      "",
+      "",
+      "class AppPage:",
+      "    def __init__(self, page: Page) -> None:",
+      "        self.page = page",
+      `        self.submit_button = ${loc(0, "Submit")}`,
+      `        self.result = ${loc(1, "Result")}`,
+      "",
+      "    def submit(self) -> None:",
+      "        self.submit_button.click()",
+      "",
+    ],
+    testHead: "from playwright.sync_api import Page, expect\n\nfrom pages.app_page import AppPage",
+    fixture: target === "electron" ? "app_page: Page" : "page: Page",
+    body: [
+      `    app = AppPage(${target === "electron" ? "app_page" : "page"})`,
+      ...(target === "web" ? ['    page.goto("/")'] : []),
+      "    app.submit()",
+      "    expect(app.result).to_be_visible()",
+    ],
+    pagePath: "pages/app_page.py",
+    conftest: target === "electron"
+      ? [
+        "import os",
+        "import subprocess",
+        "import time",
+        "import urllib.request",
+        "",
+        "import pytest",
+        "",
+        'APP_PATH = os.environ.get("APP_PATH", "path/to/YourApp.exe")',
+        'CDP_URL = "http://127.0.0.1:9222"',
+        "",
+        "",
+        "@pytest.fixture",
+        "def app_page(playwright):",
+        '    process = subprocess.Popen([APP_PATH, "--remote-debugging-port=9222"])',
+        "    for _ in range(50):",
+        "        try:",
+        '            urllib.request.urlopen(f"{CDP_URL}/json/version", timeout=1)',
+        "            break",
+        "        except OSError:",
+        "            time.sleep(0.2)",
+        "    browser = playwright.chromium.connect_over_cdp(CDP_URL)",
+        "    context = browser.contexts[0]",
+        '    page = context.pages[0] if context.pages else context.wait_for_event("page")',
+        "    yield page",
+        "    browser.close()",
+        "    process.terminate()",
+        "",
+      ]
+      : [
+        "import os",
+        "",
+        "import pytest",
+        "",
+        "",
+        '@pytest.fixture(scope="session")',
+        "def browser_context_args(browser_context_args):",
+        '    return {**browser_context_args, "base_url": os.environ.get("BASE_URL", "http://localhost:3000")}',
+        "",
+      ],
+  }
+}
+
 function mockCodegen(prompt: string, lang: "en" | "pl") {
   const f = codegen[lang]
+  const target = (inputOf(prompt, "target") || "web") as MockTarget
   const cases = [...inputOf(prompt, "test_cases").matchAll(/^(TC-\d+): (.+)$/gm)].map((m) => ({
     key: m[1]!,
     title: m[2]!,
   }))
-  const html = inputOf(prompt, "html")
-  const ids = [...html.matchAll(/data-testid="([^"]+)"/g)].map((m) => m[1]!)
-  const loc = (i: number, label: string) =>
-    ids[i]
-      ? `page.get_by_test_id("${ids[i]}")`
-      : `page.get_by_role("button", name="TODO_LOCATOR: ${label}")`
+  const structure = inputOf(prompt, "structure")
+  const ids = [...structure.matchAll(MOCK_ID_RE[target])].map((m) => m[1]!)
+  const loc = (i: number, label: string) => {
+    const id = ids[i] ?? `TODO_LOCATOR: ${label}`
+    if (target === "windows") return `auto_id="${id}"`
+    if (target === "android" || target === "ios") return `(AppiumBy.ACCESSIBILITY_ID, "${id}")`
+    return ids[i] ? `page.get_by_test_id("${id}")` : `page.get_by_role("button", name="${id}")`
+  }
+  const fw = mockFrameworkFiles(target, loc)
   const tests = (cases.length ? cases : [{ key: "", title: "Scenario" }]).map((c, i) =>
     [
-      `def test_case_${i + 1}(page: Page) -> None:`,
+      `def test_case_${i + 1}(${fw.fixture}) -> None:`,
       `    """${c.key ? `${c.key}: ` : ""}${c.title}"""`,
-      "    app = AppPage(page)",
-      '    app.open("/")',
-      "    app.submit()",
-      "    expect(app.result).to_be_visible()",
+      ...fw.body,
     ].join("\n")
   )
   return {
     files: [
       { path: "pages/__init__.py", content: "# Page objects.\n" },
-      {
-        path: "pages/app_page.py",
-        content: [
-          "from playwright.sync_api import Page",
-          "",
-          "",
-          "class AppPage:",
-          "    def __init__(self, page: Page) -> None:",
-          "        self.page = page",
-          `        self.submit_button = ${loc(0, "Submit")}`,
-          `        self.result = ${loc(1, "Result")}`,
-          "",
-          "    def open(self, path: str) -> None:",
-          "        self.page.goto(path)",
-          "",
-          "    def submit(self) -> None:",
-          "        self.submit_button.click()",
-          "",
-        ].join("\n"),
-      },
+      { path: fw.pagePath, content: fw.page.join("\n") },
       {
         path: "tests/test_generated.py",
-        content:
-          `from playwright.sync_api import Page, expect\n\nfrom pages.app_page import AppPage\n\n\n${
-            tests.join("\n\n\n")
-          }\n`,
+        content: `${fw.testHead}\n\n\n${tests.join("\n\n\n")}\n`,
       },
-      {
-        path: "conftest.py",
-        content: [
-          "import os",
-          "",
-          "import pytest",
-          "",
-          "",
-          '@pytest.fixture(scope="session")',
-          "def browser_context_args(browser_context_args):",
-          '    return {**browser_context_args, "base_url": os.environ.get("BASE_URL", "http://localhost:3000")}',
-          "",
-        ].join("\n"),
-      },
+      { path: "conftest.py", content: fw.conftest.join("\n") },
     ],
     assumptions: f.assumptions,
     locatorWarnings: ids.length >= 2 ? [] : [f.placeholderWarning],

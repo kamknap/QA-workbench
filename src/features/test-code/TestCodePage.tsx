@@ -1,6 +1,7 @@
 import { Code2, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Link, useLocation } from "react-router"
+import { CODEGEN_TARGETS, type CodegenTarget, defaultTarget, TARGET_INFO } from "@shared/codegen.ts"
 import { MAX_CODEGEN_CASES, MAX_STRUCTURE } from "@shared/tasks.ts"
 import { useActiveProject } from "@/app/providers/active-project"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
@@ -14,9 +15,16 @@ import { useGenerate } from "@/components/useGenerate"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { cleanHtml, frameworkOf, withRequirements } from "@/lib/codegen"
+import { cleanHtml, isHtmlTarget, withRequirements } from "@/lib/codegen"
 import { pyIdent } from "@/lib/exporters"
 import { callLlm } from "@/lib/llm"
 import { useSaveGeneratedCode, useTestCases } from "@/lib/queries"
@@ -27,8 +35,18 @@ import { CodeResultView } from "./CodeResultView"
 /** The generation on screen: a fresh one or one opened from the history. */
 interface Shown {
   id: string
+  target: CodegenTarget
   files: GeneratedCodeRecord["files"]
   result: GeneratedCodeRecord["result"]
+}
+
+/** Examples of the app field, per target (identifiers, not translated). */
+const APP_PLACEHOLDERS: Record<CodegenTarget, string> = {
+  web: "",
+  electron: "C:\\Program Files\\Shop\\Shop.exe",
+  windows: "C:\\Program Files\\Shop\\Shop.exe",
+  android: "com.example.shop/.MainActivity",
+  ios: "com.example.shop",
 }
 
 const isUrl = (s: string) => {
@@ -56,12 +74,22 @@ export function TestCodePage() {
   const [scenario, setScenario] = useState("")
   const [html, setHtml] = useState("")
   const [baseUrl, setBaseUrl] = useState("")
+  const [app, setApp] = useState("")
+  // null = follow the project's platform until the user picks a target.
+  const [pickedTarget, setPickedTarget] = useState<CodegenTarget | null>(null)
   const [shown, setShown] = useState<Shown | null>(null)
   const save = useSaveGeneratedCode(pid)
 
-  const cleaned = useMemo(() => (html.trim() ? cleanHtml(html) : ""), [html])
-  const target = "web" as const
-  const framework = frameworkOf(target)
+  const target = pickedTarget ?? defaultTarget(project?.platform ?? "web")
+  const { platform, framework } = TARGET_INFO[target]
+  const htmlInput = isHtmlTarget(target)
+  const cleaned = useMemo(
+    () => (!html.trim() ? "" : htmlInput ? cleanHtml(html) : html.trim()),
+    [html, htmlInput],
+  )
+  const isWeb = target === "web"
+  // HTML and page source XML must contain markup; a pasted URL is a common slip.
+  const notMarkup = target !== "windows" && html.trim() !== "" && !/<[a-zA-Z]/.test(html)
   const ids = source === "saved" ? picked.filter((id) => testCases.some((c) => c.id === id)) : []
   const text = source === "text" ? scenario.trim() : ""
 
@@ -69,7 +97,14 @@ export function TestCodePage() {
     const res = await callLlm(
       "codegen.generate",
       pid,
-      { testCaseIds: ids, scenario: text, target, structure: cleaned, baseUrl: baseUrl.trim() },
+      {
+        testCaseIds: ids,
+        scenario: text,
+        target,
+        structure: cleaned,
+        baseUrl: isWeb ? baseUrl.trim() : "",
+        app: isWeb ? "" : app.trim(),
+      },
       lang,
       signal,
     )
@@ -79,21 +114,23 @@ export function TestCodePage() {
       projectId: pid,
       testCaseIds: ids,
       scenarioText: text,
-      platform: target,
+      target,
+      platform,
       framework,
       structureText: cleaned,
       files,
       result,
       outputLanguage: lang,
     })
-    setShown({ id, files, result })
+    setShown({ id, target, files, result })
     return res.data
   })
 
   if (!project) return projectLoading ? null : <NoProjectState />
 
-  const urlOk = baseUrl.trim() === "" || isUrl(baseUrl.trim())
-  const canGenerate = (ids.length > 0 || text !== "") && cleaned.length <= MAX_STRUCTURE && urlOk
+  const urlOk = !isWeb || baseUrl.trim() === "" || isUrl(baseUrl.trim())
+  const canGenerate =
+    (ids.length > 0 || text !== "") && cleaned.length <= MAX_STRUCTURE && urlOk && !notMarkup
   const q = query.trim().toLowerCase()
   const visible = q
     ? testCases.filter((c) => c.key.toLowerCase().includes(q) || c.title.toLowerCase().includes(q))
@@ -119,10 +156,21 @@ export function TestCodePage() {
             >
               <div className="grid gap-4">
                 <ConfidentialNotice />
-                <p className="text-[13px] text-muted-foreground" data-testid="code-target">
-                  {t("code.target")}
-                  {project.platform !== "web" && ` ${t("code.webOnly")}`}
-                </p>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="code-target">{t("code.target")}</Label>
+                  <Select value={target} onValueChange={(v) => setPickedTarget(v as CodegenTarget)}>
+                    <SelectTrigger id="code-target" className="w-full" data-testid="code-target">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CODEGEN_TARGETS.map((x) => (
+                        <SelectItem key={x} value={x} data-testid={`code-target-${x}`}>
+                          {t(`code.targets.${x}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <Tabs value={source} onValueChange={(v) => setSource(v as "saved" | "text")}>
                   <TabsList className="w-full">
                     <TabsTrigger value="saved">{t("code.savedCases")}</TabsTrigger>
@@ -206,52 +254,72 @@ export function TestCodePage() {
                 </Tabs>
 
                 <div className="grid gap-1.5">
-                  <Label htmlFor="code-html">{t("code.html")}</Label>
+                  <Label htmlFor="code-html">{t(`code.structure.${target}`)}</Label>
                   <Textarea
                     id="code-html"
                     rows={6}
                     value={html}
                     onChange={(e) => setHtml(e.target.value)}
-                    placeholder={t("code.htmlPlaceholder")}
-                    className="font-mono text-[12px]"
+                    placeholder={t(`code.structurePlaceholder.${target}`)}
+                    className="max-h-60 overflow-y-auto font-mono text-[12px]"
                     aria-describedby="code-html-hint"
+                    aria-invalid={notMarkup || cleaned.length > MAX_STRUCTURE}
                     data-testid="code-html"
                   />
                   <p
                     id="code-html-hint"
                     className={
-                      cleaned.length > MAX_STRUCTURE
+                      cleaned.length > MAX_STRUCTURE || notMarkup
                         ? "text-[12px] text-destructive"
                         : "text-[12px] text-muted-foreground"
                     }
                     data-testid="code-html-hint"
                   >
-                    {html.trim()
-                      ? t("code.htmlCleaned", {
-                          sent: cleaned.length,
-                          pasted: html.length,
-                          max: MAX_STRUCTURE,
-                        })
-                      : t("code.htmlHint")}
+                    {notMarkup
+                      ? t(htmlInput ? "code.notHtml" : "code.notXml")
+                      : !html.trim()
+                        ? t("code.htmlHint")
+                        : htmlInput
+                          ? t("code.htmlCleaned", {
+                              sent: cleaned.length,
+                              pasted: html.length,
+                              max: MAX_STRUCTURE,
+                            })
+                          : t("code.structureCount", { sent: cleaned.length, max: MAX_STRUCTURE })}
                   </p>
                 </div>
 
-                <div className="grid gap-1.5">
-                  <Label htmlFor="code-base-url">{t("code.baseUrl")}</Label>
-                  <Input
-                    id="code-base-url"
-                    type="url"
-                    inputMode="url"
-                    value={baseUrl}
-                    onChange={(e) => setBaseUrl(e.target.value)}
-                    placeholder="https://staging.example.com"
-                    aria-invalid={!urlOk}
-                    data-testid="code-base-url"
-                  />
-                  {!urlOk && (
-                    <p className="text-[12px] text-destructive">{t("code.baseUrlInvalid")}</p>
-                  )}
-                </div>
+                {isWeb ? (
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="code-base-url">{t("code.baseUrl")}</Label>
+                    <Input
+                      id="code-base-url"
+                      type="url"
+                      inputMode="url"
+                      value={baseUrl}
+                      onChange={(e) => setBaseUrl(e.target.value)}
+                      placeholder="https://staging.example.com"
+                      aria-invalid={!urlOk}
+                      data-testid="code-base-url"
+                    />
+                    {!urlOk && (
+                      <p className="text-[12px] text-destructive">{t("code.baseUrlInvalid")}</p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="code-app">{t(`code.app.${target}`)}</Label>
+                    <Input
+                      id="code-app"
+                      maxLength={500}
+                      value={app}
+                      onChange={(e) => setApp(e.target.value)}
+                      placeholder={APP_PLACEHOLDERS[target]}
+                      className="font-mono text-[13px]"
+                      data-testid="code-app"
+                    />
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <OutputLanguagePicker />
@@ -269,7 +337,9 @@ export function TestCodePage() {
               projectId={project.id}
               activeId={shown?.id ?? null}
               keyOf={keyOf}
-              onOpen={(r) => setShown({ id: r.id, files: r.files, result: r.result })}
+              onOpen={(r) =>
+                setShown({ id: r.id, target: r.target, files: r.files, result: r.result })
+              }
               onDeleted={(id) => shown?.id === id && setShown(null)}
             />
           </>
@@ -298,6 +368,7 @@ export function TestCodePage() {
                 files={shown.files}
                 assumptions={shown.result.assumptions}
                 locatorWarnings={shown.result.locatorWarnings}
+                target={shown.target}
                 zipName={`${pyIdent(project.name, 40)}_tests`}
               />
             )}

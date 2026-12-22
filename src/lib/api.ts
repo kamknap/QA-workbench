@@ -454,6 +454,7 @@ export const api = {
           scenarioText: r.scenario_text,
           platform: r.platform,
           framework: r.framework as GeneratedCodeRecord["framework"],
+          target: r.target as GeneratedCodeRecord["target"],
           structureText: r.structure_text,
           files: files.data,
           result: result.data,
@@ -470,6 +471,7 @@ export const api = {
         .insert({
           project_id: v.projectId,
           test_case_ids: v.testCaseIds,
+          target: v.target,
           scenario_text: v.scenarioText,
           platform: v.platform,
           framework: v.framework,

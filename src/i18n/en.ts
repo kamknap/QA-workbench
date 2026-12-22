@@ -81,6 +81,10 @@ export const en = {
   "card.showSteps": "Show steps",
   "card.titleLabel": "Test case title",
   "card.undo": "Undo decision for {key}",
+  "code.app.android": "App package / activity (optional)",
+  "code.app.electron": "App executable (optional)",
+  "code.app.ios": "Bundle id (optional)",
+  "code.app.windows": "App executable (optional)",
   "code.assumptions": "Assumptions",
   "code.baseUrl": "App URL (optional)",
   "code.baseUrlInvalid": "Enter a full http(s) address.",
@@ -89,10 +93,10 @@ export const en = {
   "code.deleteGeneration": "Delete generated code",
   "code.deleted": "Generated code deleted",
   "code.description":
-    "Turns saved test cases and a page's HTML into Playwright tests in Python with page objects.",
+    "Turns saved test cases and a screen's structure into pytest code with page objects: Playwright for web and Electron, pywinauto for Windows, Appium for Android and iOS.",
   "code.downloadZip": "Download ZIP",
   "code.emptyBody":
-    "Pick test cases or paste a scenario, add the page's HTML for real locators, then generate.",
+    "Pick test cases or paste a scenario, add the screen's structure for real locators, then generate.",
   "code.emptyTitle": "No code yet",
   "code.fileTabs": "Generated files",
   "code.files": { one: "{count} file", other: "{count} files" },
@@ -100,23 +104,45 @@ export const en = {
   "code.generating": "Writing the test code…",
   "code.history": "Recent code",
   "code.howToRun": "How to run",
-  "code.html": "Page HTML (optional)",
   "code.htmlCleaned":
     "{sent} of {pasted} characters are sent after removing scripts, styles and comments (limit {max}).",
-  "code.htmlHint": "Without HTML every locator is a TODO_LOCATOR placeholder.",
-  "code.htmlPlaceholder": "Paste the HTML of the page or form (DevTools → Copy outerHTML).",
+  "code.htmlHint": "Without it every locator is a TODO_LOCATOR placeholder.",
   "code.locatorWarnings": "Locator warnings",
   "code.noCases": "No saved test cases yet. Add some in",
   "code.noHistory": "No generated code yet.",
+  "code.notHtml":
+    "This doesn't look like HTML. Paste the page's HTML (DevTools → Copy outerHTML), and put the address in App URL.",
+  "code.notXml":
+    "This doesn't look like page source XML. Copy it from Appium Inspector or driver.page_source.",
   "code.openGeneration": "Open code for {label}",
   "code.picked": "{n} of {max} picked",
   "code.savedCases": "Saved test cases",
   "code.scenarioPlaceholder": "Describe the steps and expected results, one per line.",
   "code.scenarioText": "Scenario text",
   "code.searchCases": "Search test cases",
-  "code.target": "Platform: Web · Playwright (Python, pytest).",
+  "code.structure.android": "Page source XML (optional)",
+  "code.structure.electron": "Window HTML (optional)",
+  "code.structure.ios": "Page source XML (optional)",
+  "code.structure.web": "Page HTML (optional)",
+  "code.structure.windows": "Control identifiers (optional)",
+  "code.structureCount": "{sent} of {max} characters.",
+  "code.structurePlaceholder.android":
+    "Paste the page source from Appium Inspector or driver.page_source.",
+  "code.structurePlaceholder.electron":
+    "Paste the window's HTML (Ctrl+Shift+I in the app → Copy outerHTML).",
+  "code.structurePlaceholder.ios":
+    "Paste the page source from Appium Inspector or driver.page_source.",
+  "code.structurePlaceholder.web":
+    "Paste the HTML of the page or form (DevTools → Copy outerHTML).",
+  "code.structurePlaceholder.windows":
+    "Paste the output of print_control_identifiers() or an Accessibility Insights export.",
+  "code.target": "Platform",
+  "code.targets.android": "Android · Appium",
+  "code.targets.electron": "Electron · Playwright",
+  "code.targets.ios": "iOS · Appium",
+  "code.targets.web": "Web · Playwright",
+  "code.targets.windows": "Windows · pywinauto",
   "code.title": "Test Code Generator",
-  "code.webOnly": "Desktop and mobile come in the next update.",
   "common.actionsFor": "Actions for {name}",
   "common.all": "All",
   "common.cancel": "Cancel",
@@ -158,6 +184,7 @@ export const en = {
   "errors.forbidden.title": "This account cannot use AI",
   "errors.invalid_model_output":
     "The output did not match the expected format, also after one automatic retry.",
+  "errors.invalid_model_output.detail": "Reason",
   "errors.invalid_model_output.title": "The model returned an invalid result",
   "errors.limit.daily":
     "The daily Gemini quota for this model is used up. Try again tomorrow, or check usage in Google AI Studio.",
@@ -395,7 +422,12 @@ export const en = {
   "sc.depthHint.thorough":
     "10–20 cases: flows, negatives, boundaries, permissions and unusual states.",
   "sc.description": "Generate test cases with ISTQB techniques, then review them one by one.",
+  "sc.discardAll": "Discard all",
+  "sc.discardAllBody":
+    "Every draft still waiting for review is deleted. Accepted cases stay in the library.",
+  "sc.discardAllTitle": { one: "Discard {count} draft?", other: "Discard {count} drafts?" },
   "sc.discarded": "{key} discarded",
+  "sc.discardedAll": { one: "{count} draft discarded", other: "{count} drafts discarded" },
   "sc.emptyBody":
     "Pick requirements or paste a story, choose techniques and press Generate, or add a case manually. Generated drafts wait here for review; all cases are in",
   "sc.emptyTitle": "No scenarios yet",

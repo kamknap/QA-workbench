@@ -84,6 +84,10 @@ export const pl: Messages<typeof en> = {
   "card.showSteps": "Pokaż kroki",
   "card.titleLabel": "Tytuł przypadku testowego",
   "card.undo": "Cofnij decyzję dla {key}",
+  "code.app.android": "Pakiet / aktywność aplikacji (opcjonalnie)",
+  "code.app.electron": "Plik wykonywalny aplikacji (opcjonalnie)",
+  "code.app.ios": "Bundle id (opcjonalnie)",
+  "code.app.windows": "Plik wykonywalny aplikacji (opcjonalnie)",
   "code.assumptions": "Założenia",
   "code.baseUrl": "Adres aplikacji (opcjonalnie)",
   "code.baseUrlInvalid": "Podaj pełny adres http(s).",
@@ -92,10 +96,10 @@ export const pl: Messages<typeof en> = {
   "code.deleteGeneration": "Usuń wygenerowany kod",
   "code.deleted": "Usunięto wygenerowany kod",
   "code.description":
-    "Zamienia zapisane przypadki testowe i HTML strony na testy Playwright w Pythonie z page objectami.",
+    "Zamienia zapisane przypadki testowe i strukturę ekranu na kod pytest z page objectami: Playwright dla web i Electrona, pywinauto dla Windows, Appium dla Androida i iOS.",
   "code.downloadZip": "Pobierz ZIP",
   "code.emptyBody":
-    "Wybierz przypadki albo wklej scenariusz, dodaj HTML strony, aby dostać prawdziwe lokatory, i wygeneruj.",
+    "Wybierz przypadki testowe albo wklej scenariusz, dodaj strukturę ekranu, aby dostać prawdziwe lokatory, i wygeneruj kod.",
   "code.emptyTitle": "Brak kodu",
   "code.fileTabs": "Wygenerowane pliki",
   "code.files": {
@@ -108,23 +112,43 @@ export const pl: Messages<typeof en> = {
   "code.generating": "Piszę kod testów…",
   "code.history": "Ostatnio wygenerowany kod",
   "code.howToRun": "Jak uruchomić",
-  "code.html": "HTML strony (opcjonalnie)",
   "code.htmlCleaned":
     "Po usunięciu skryptów, stylów i komentarzy zostanie wysłanych {sent} z {pasted} znaków (limit {max}).",
-  "code.htmlHint": "Bez HTML każdy lokator to placeholder TODO_LOCATOR.",
-  "code.htmlPlaceholder": "Wklej HTML strony lub formularza (DevTools → Copy outerHTML).",
+  "code.htmlHint": "Bez tego każdy lokator to placeholder TODO_LOCATOR.",
   "code.locatorWarnings": "Ostrzeżenia o lokatorach",
   "code.noCases": "Brak zapisanych przypadków testowych. Dodaj je w",
   "code.noHistory": "Brak wygenerowanego kodu.",
+  "code.notHtml":
+    "To nie wygląda na HTML. Wklej HTML strony (DevTools → Copy outerHTML), a adres wpisz w polu „Adres aplikacji”.",
+  "code.notXml":
+    "To nie wygląda na page source XML. Skopiuj go z Appium Inspector albo driver.page_source.",
   "code.openGeneration": "Otwórz kod dla {label}",
   "code.picked": "Wybrano {n} z {max}",
   "code.savedCases": "Zapisane przypadki",
   "code.scenarioPlaceholder": "Opisz kroki i oczekiwane wyniki, po jednym w linii.",
   "code.scenarioText": "Tekst scenariusza",
   "code.searchCases": "Szukaj przypadków testowych",
-  "code.target": "Platforma: Web · Playwright (Python, pytest).",
+  "code.structure.android": "Page source XML (opcjonalnie)",
+  "code.structure.electron": "HTML okna (opcjonalnie)",
+  "code.structure.ios": "Page source XML (opcjonalnie)",
+  "code.structure.web": "HTML strony (opcjonalnie)",
+  "code.structure.windows": "Identyfikatory kontrolek (opcjonalnie)",
+  "code.structureCount": "{sent} z {max} znaków.",
+  "code.structurePlaceholder.android":
+    "Wklej page source z Appium Inspector albo driver.page_source.",
+  "code.structurePlaceholder.electron":
+    "Wklej HTML okna (Ctrl+Shift+I w aplikacji → Copy outerHTML).",
+  "code.structurePlaceholder.ios": "Wklej page source z Appium Inspector albo driver.page_source.",
+  "code.structurePlaceholder.web": "Wklej HTML strony lub formularza (DevTools → Copy outerHTML).",
+  "code.structurePlaceholder.windows":
+    "Wklej wynik print_control_identifiers() albo eksport z Accessibility Insights.",
+  "code.target": "Platforma",
+  "code.targets.android": "Android · Appium",
+  "code.targets.electron": "Electron · Playwright",
+  "code.targets.ios": "iOS · Appium",
+  "code.targets.web": "Web · Playwright",
+  "code.targets.windows": "Windows · pywinauto",
   "code.title": "Generator kodu testów",
-  "code.webOnly": "Desktop i mobile pojawią się w następnej aktualizacji.",
   "common.actionsFor": "Akcje dla {name}",
   "common.all": "Wszystkie",
   "common.cancel": "Anuluj",
@@ -166,6 +190,7 @@ export const pl: Messages<typeof en> = {
   "errors.forbidden.title": "To konto nie może używać AI",
   "errors.invalid_model_output":
     "Wynik nie miał oczekiwanego formatu, także po jednej automatycznej próbie.",
+  "errors.invalid_model_output.detail": "Powód",
   "errors.invalid_model_output.title": "Model zwrócił niepoprawny wynik",
   "errors.limit.daily":
     "Dzienny limit Gemini dla tego modelu jest wyczerpany. Spróbuj jutro albo sprawdź zużycie w Google AI Studio.",
@@ -435,7 +460,22 @@ export const pl: Messages<typeof en> = {
   "sc.depthHint.thorough":
     "10–20 przypadków: ścieżki, negatywne, granice, uprawnienia i nietypowe stany.",
   "sc.description": "Generuj przypadki testowe technikami ISTQB, a potem przejrzyj je po kolei.",
+  "sc.discardAll": "Odrzuć wszystkie",
+  "sc.discardAllBody":
+    "Wszystkie szkice czekające na przegląd zostaną usunięte. Zaakceptowane przypadki zostają w bibliotece.",
+  "sc.discardAllTitle": {
+    one: "Odrzucić {count} szkic?",
+    few: "Odrzucić {count} szkice?",
+    many: "Odrzucić {count} szkiców?",
+    other: "Odrzucić {count} szkicu?",
+  },
   "sc.discarded": "Odrzucono {key}",
+  "sc.discardedAll": {
+    one: "Odrzucono {count} szkic",
+    few: "Odrzucono {count} szkice",
+    many: "Odrzucono {count} szkiców",
+    other: "Odrzucono {count} szkicu",
+  },
   "sc.emptyBody":
     "Wybierz wymagania albo wklej opis, zaznacz techniki i naciśnij Generuj albo dodaj przypadek ręcznie. Wygenerowane szkice czekają tu na przegląd, a wszystkie przypadki są w zakładce",
   "sc.emptyTitle": "Brak scenariuszy",

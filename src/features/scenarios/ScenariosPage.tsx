@@ -1,4 +1,4 @@
-import { CheckCheck, ListChecks, PenLine } from "lucide-react"
+import { CheckCheck, ListChecks, PenLine, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -16,6 +16,14 @@ import { ScreenshotPicker } from "@/components/ScreenshotPicker"
 import { useGenerate } from "@/components/useGenerate"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -61,6 +69,7 @@ export function ScenariosPage() {
     typeof fromStory === "string" ? "text" : "saved",
   )
   const [story, setStory] = useState(typeof fromStory === "string" ? fromStory : "")
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [reqIds, setReqIds] = useState<string[]>(fromRequirement ? [fromRequirement] : [])
   const [techniques, setTechniques] = useState<RequestedTechnique[]>([
     "boundary_value_analysis",
@@ -117,6 +126,14 @@ export function ScenariosPage() {
     if (status === "approved") markHandled(ids)
     setStatus.mutate({ ids, status }, { onError })
   }
+  const discardAll = (ids: string[]) =>
+    del.mutate(ids, {
+      onSuccess: () => {
+        setConfirmDiscard(false)
+        toast.success(tp("sc.discardedAll", ids.length))
+      },
+      onError,
+    })
   const discard = (tc: TestCase) =>
     del.mutate([tc.id], {
       onSuccess: () => toast.success(t("sc.discarded", { key: tc.key })),
@@ -358,7 +375,7 @@ export function ScenariosPage() {
                       })}
                     </span>
                   </p>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <CopyButton
                       label="Jira"
                       aria-label={t("sc.copyAccepted")}
@@ -373,6 +390,15 @@ export function ScenariosPage() {
                       disabled={accepted.length === 0}
                       data-testid="copy-cases-text"
                     />
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pending.length === 0 || busy}
+                      onClick={() => setConfirmDiscard(true)}
+                      data-testid="discard-all"
+                    >
+                      <Trash2 /> {t("sc.discardAll")}
+                    </Button>
                     <Button
                       size="sm"
                       disabled={pending.length === 0 || busy}
@@ -407,6 +433,27 @@ export function ScenariosPage() {
           </>
         }
       />
+      <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
+        <DialogContent className="sm:max-w-md" data-testid="discard-all-dialog">
+          <DialogHeader>
+            <DialogTitle>{tp("sc.discardAllTitle", pending.length)}</DialogTitle>
+            <DialogDescription>{t("sc.discardAllBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDiscard(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() => discardAll(pending.map((c) => c.id))}
+              data-testid="confirm-discard-all"
+            >
+              {t("sc.discardAll")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <TestCaseSheet
         testCase={editing}
         onClose={() => setEditing(null)}
