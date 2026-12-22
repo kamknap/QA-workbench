@@ -96,7 +96,7 @@ export function ReviewPage() {
       {
         onSuccess: (req) => {
           toast.success(t("req.added", { key: req.key }))
-          linkReview.mutate({ id: shown.reviewId, requirementId: req.id })
+          linkReview.mutate({ id: shown.reviewId, requirementId: req.id }, { onError })
           setShown({ ...shown, requirementId: req.id })
         },
         onError,
