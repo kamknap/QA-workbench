@@ -40,3 +40,14 @@ def test_test_cases_show_as_cards_on_phone(page: Page, project: dict, user) -> N
     cards.get_by_role("button", name="TC-001 Sign in works").click()
     expect(page.get_by_test_id("test-case-sheet")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
+
+
+@pytest.mark.mobile
+def test_test_code_stacks_on_phone(page: Page, project: dict) -> None:
+    page.goto("/code")
+    page.get_by_role("tab", name="Scenario text").click()
+    page.get_by_test_id("code-scenario").fill("Open the home page and sign in.")
+    page.get_by_test_id("code-generate").click()
+    expect(page.get_by_test_id("code-result")).to_be_visible()
+    # Long code lines scroll inside the code view, not the page.
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390

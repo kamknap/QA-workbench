@@ -159,6 +159,21 @@ export const TECHNIQUE_SHORT: Record<Technique, string> = {
 }
 
 /** A saved Requirement Reviewer run (SPEC 5.5). */
+export interface GeneratedCodeRecord {
+  id: string
+  projectId: string
+  testCaseIds: string[]
+  scenarioText: string
+  platform: "web" | "desktop" | "mobile"
+  framework: "playwright" | "pywinauto" | "appium"
+  structureText: string
+  /** Files as saved, requirements.txt included. */
+  files: { path: string; content: string }[]
+  result: { assumptions: string[]; locatorWarnings: string[] }
+  outputLanguage: "en" | "pl"
+  createdAt: string
+}
+
 export interface RequirementReviewRecord {
   id: string
   projectId: string

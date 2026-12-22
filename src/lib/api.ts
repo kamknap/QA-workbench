@@ -5,7 +5,12 @@
  */
 import { z } from "zod"
 import { DAY_MS, LLM_LIMITS } from "@shared/limits.ts"
-import { requirementReviewOutputSchema, type RequirementReview } from "@shared/tasks.ts"
+import {
+  codeFileSchema,
+  codegenOutputSchema,
+  requirementReviewOutputSchema,
+  type RequirementReview,
+} from "@shared/tasks.ts"
 import type { Database } from "@/lib/database.types"
 import {
   bugReportSchema,
@@ -22,6 +27,7 @@ import {
   type Project,
   type ProjectAsset,
   type Requirement,
+  type GeneratedCodeRecord,
   type RequirementReviewRecord,
   type RequirementTestLink,
   type TestCase,
@@ -216,6 +222,8 @@ async function listStorageFolder(prefix: string): Promise<string[]> {
     if (items.length < 100) return paths
   }
 }
+
+const savedCodeResultSchema = codegenOutputSchema.omit({ files: true })
 
 export const api = {
   // ---- projects -------------------------------------------------------------
@@ -421,6 +429,61 @@ export const api = {
 
   deleteReview: async (id: string): Promise<void> => {
     check(await supabase.from("requirement_reviews").delete().eq("id", id))
+  },
+
+  // ---- generated code (SPEC 5.6) -------------------------------------------------
+  /** The project's latest generations, newest first. */
+  listGeneratedCode: async (projectId: string, limit = 20): Promise<GeneratedCodeRecord[]> =>
+    check(
+      await supabase
+        .from("generated_code")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ).flatMap((r) => {
+      // Rows are written from validated output; skip one that no longer parses.
+      const files = codeFileSchema.array().safeParse(r.files)
+      const result = savedCodeResultSchema.safeParse(r.result)
+      if (!files.success || !result.success) return []
+      return [
+        {
+          id: r.id,
+          projectId: r.project_id,
+          testCaseIds: r.test_case_ids,
+          scenarioText: r.scenario_text,
+          platform: r.platform,
+          framework: r.framework as GeneratedCodeRecord["framework"],
+          structureText: r.structure_text,
+          files: files.data,
+          result: result.data,
+          outputLanguage: r.output_language === "pl" ? ("pl" as const) : ("en" as const),
+          createdAt: r.created_at,
+        },
+      ]
+    }),
+
+  saveGeneratedCode: async (v: Omit<GeneratedCodeRecord, "id" | "createdAt">): Promise<string> =>
+    check<{ id: string }>(
+      await supabase
+        .from("generated_code")
+        .insert({
+          project_id: v.projectId,
+          test_case_ids: v.testCaseIds,
+          scenario_text: v.scenarioText,
+          platform: v.platform,
+          framework: v.framework,
+          structure_text: v.structureText,
+          files: v.files,
+          result: v.result,
+          output_language: v.outputLanguage,
+        })
+        .select("id")
+        .single(),
+    ).id,
+
+  deleteGeneratedCode: async (id: string): Promise<void> => {
+    check(await supabase.from("generated_code").delete().eq("id", id))
   },
 
   deleteRequirement: async (id: string): Promise<void> => {

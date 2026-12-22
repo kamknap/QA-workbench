@@ -5,6 +5,7 @@ import type { RequirementSuggestion } from "@shared/tasks.ts"
 import { useActiveProject } from "@/app/providers/active-project"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { GenerateError } from "@/components/GeneratingState"
+import { OutputLanguagePicker } from "@/components/OutputLanguagePicker"
 import { ScreenshotPicker } from "@/components/ScreenshotPicker"
 import { Button } from "@/components/ui/button"
 import {
@@ -261,9 +262,9 @@ export function SuggestRequirementsDialog({
               label={t("sug.screenshots")}
               emptyText={t("br.noScreenshots")}
             />
-            <p className="text-[12px] text-muted-foreground">
-              {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
-            </p>
+            <div>
+              <OutputLanguagePicker />
+            </div>
           </div>
         ) : current ? (
           <div className="grid gap-3" data-testid="suggestion">

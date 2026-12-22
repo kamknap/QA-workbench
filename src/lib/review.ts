@@ -15,7 +15,7 @@ export { findQuote }
 export const requirementText = (r: Pick<Requirement, "title" | "body">) =>
   [r.title.trim(), r.body.trim()].filter(Boolean).join("\n\n")
 
-/** Numbered questions for the client (always English, SPEC 5.5). */
+/** Numbered questions for the client, in the review's output language. */
 export const questionsText = (issues: ReviewIssue[]) =>
   issues.map((i, n) => `${n + 1}. ${i.questionForClient}`).join("\n")
 

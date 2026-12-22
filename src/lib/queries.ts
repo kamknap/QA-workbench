@@ -19,6 +19,7 @@ export const qk = {
   testCases: (pid: string) => ["test-cases", pid] as const,
   links: (pid: string) => ["links", pid] as const,
   reviews: (pid: string) => ["reviews", pid] as const,
+  generatedCode: (pid: string) => ["generated-code", pid] as const,
   reviewScores: (pid: string) => ["review-scores", pid] as const,
   usage: ["usage"] as const,
 }
@@ -56,6 +57,7 @@ export function useDeleteProject() {
       qc.removeQueries({ queryKey: qk.testCases(id) })
       qc.removeQueries({ queryKey: qk.links(id) })
       qc.removeQueries({ queryKey: qk.reviews(id) })
+      qc.removeQueries({ queryKey: qk.generatedCode(id) })
       qc.removeQueries({ queryKey: qk.reviewScores(id) })
       return qc.invalidateQueries({ queryKey: qk.projects })
     },
@@ -275,4 +277,29 @@ export function useLinkReview(pid: string) {
 export function useDeleteReview(pid: string) {
   const onSuccess = useInvalidateReviews(pid)
   return useMutation({ mutationFn: (id: string) => api.deleteReview(id), onSuccess })
+}
+
+// ---- generated code (SPEC 5.6) ------------------------------------------------
+
+export const useGeneratedCode = (pid: string) =>
+  useQuery({
+    queryKey: qk.generatedCode(pid),
+    queryFn: () => api.listGeneratedCode(pid),
+    enabled: !!pid,
+  })
+
+export function useSaveGeneratedCode(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.saveGeneratedCode,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.generatedCode(pid) }),
+  })
+}
+
+export function useDeleteGeneratedCode(pid: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.deleteGeneratedCode,
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.generatedCode(pid) }),
+  })
 }

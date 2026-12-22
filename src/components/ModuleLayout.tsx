@@ -46,7 +46,10 @@ export function ModuleLayout({
       <section aria-label={t("layout.input")} className="grid gap-8 lg:sticky lg:top-6">
         {input}
       </section>
-      <section aria-label={t("layout.output")} className="grid min-w-0 gap-4">
+      <section
+        aria-label={t("layout.output")}
+        className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
+      >
         {output}
       </section>
     </div>

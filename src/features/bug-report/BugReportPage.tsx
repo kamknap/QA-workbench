@@ -8,6 +8,7 @@ import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
+import { OutputLanguagePicker } from "@/components/OutputLanguagePicker"
 import { ScreenshotPicker } from "@/components/ScreenshotPicker"
 import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
 import { useGenerate } from "@/components/useGenerate"
@@ -243,9 +244,7 @@ export function BugReportPage() {
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[12px] text-muted-foreground">
-                    {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
-                  </span>
+                  <OutputLanguagePicker />
                   <div className="flex flex-wrap gap-2">
                     <Button variant="ghost" onClick={writeManually} data-testid="write-manually">
                       <PenLine /> {t("br.writeManually")}

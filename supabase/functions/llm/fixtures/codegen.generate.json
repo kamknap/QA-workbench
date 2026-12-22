@@ -1,0 +1,16 @@
+{
+  "en": {
+    "assumptions": [
+      "Each test starts on the page under test at BASE_URL.",
+      "The user needed by the test exists and is already signed in where a step needs it."
+    ],
+    "placeholderWarning": "No HTML was pasted, so every locator is a TODO_LOCATOR placeholder. Paste the page's HTML to get real locators."
+  },
+  "pl": {
+    "assumptions": [
+      "Każdy test zaczyna na testowanej stronie pod adresem BASE_URL.",
+      "Użytkownik potrzebny w teście istnieje i jest zalogowany tam, gdzie wymaga tego krok."
+    ],
+    "placeholderWarning": "Nie wklejono HTML, więc każdy lokator to placeholder TODO_LOCATOR. Wklej HTML strony, aby dostać prawdziwe lokatory."
+  }
+}

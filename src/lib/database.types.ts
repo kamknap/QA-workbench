@@ -130,6 +130,63 @@ export type Database = {
           },
         ]
       }
+      generated_code: {
+        Row: {
+          created_at: string
+          files: NonNullable<Json>
+          framework: string
+          id: string
+          output_language: string
+          owner_id: string
+          platform: Database["public"]["Enums"]["platform"]
+          project_id: string
+          result: NonNullable<Json>
+          scenario_text: string
+          structure_text: string
+          test_case_ids: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          files: NonNullable<Json>
+          framework: string
+          id?: string
+          output_language?: string
+          owner_id?: string
+          platform: Database["public"]["Enums"]["platform"]
+          project_id: string
+          result: NonNullable<Json>
+          scenario_text?: string
+          structure_text?: string
+          test_case_ids?: string[]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          files?: NonNullable<Json>
+          framework?: string
+          id?: string
+          output_language?: string
+          owner_id?: string
+          platform?: Database["public"]["Enums"]["platform"]
+          project_id?: string
+          result?: NonNullable<Json>
+          scenario_text?: string
+          structure_text?: string
+          test_case_ids?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "generated_code_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       llm_usage: {
         Row: {
           created_at: string

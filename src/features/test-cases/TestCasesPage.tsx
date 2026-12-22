@@ -1,7 +1,8 @@
-import { CheckCheck, ListChecks, Plus, Search, Trash2 } from "lucide-react"
+import { CheckCheck, Code2, ListChecks, Plus, Search, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
-import { useSearchParams } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
+import { MAX_CODEGEN_CASES } from "@shared/tasks.ts"
 import { useActiveProject } from "@/app/providers/active-project"
 import { NoProjectState } from "@/components/NoProjectState"
 import { useI18n, useOutputLanguage } from "@/app/providers/language"
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { filterTestCases, type CoverageFilter } from "@/lib/coverage"
-import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
+import { testCasesToJiraMarkdown, testCasesToPlainText } from "@/lib/format/test-cases"
 import {
   useDeleteTestCases,
   useLinks,
@@ -43,6 +44,7 @@ export function TestCasesPage() {
   const setStatus = useSetTestCaseStatus(pid)
   const del = useDeleteTestCases(pid)
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const [filter, setFilter] = useState<
     Required<CoverageFilter> & { requirement: string; tag: string }
   >({
@@ -260,6 +262,28 @@ export function TestCasesPage() {
                 aria-label={t("tcl.copySelected")}
                 getText={() => testCasesToJiraMarkdown(selectedCases, out)}
               />
+              <CopyButton
+                label={t("br.textLabel")}
+                aria-label={t("tcl.copySelectedText")}
+                getText={() => testCasesToPlainText(selectedCases, out)}
+                data-testid="copy-selected-text"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={selectedCases.length > MAX_CODEGEN_CASES}
+                title={
+                  selectedCases.length > MAX_CODEGEN_CASES
+                    ? t("tcl.generateCodeMax", { max: MAX_CODEGEN_CASES })
+                    : undefined
+                }
+                onClick={() =>
+                  navigate("/code", { state: { testCaseIds: selectedCases.map((c) => c.id) } })
+                }
+                data-testid="bulk-generate-code"
+              >
+                <Code2 /> {t("tcl.generateCode")}
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -346,11 +370,12 @@ export function TestCasesPage() {
                     <td className="px-2 py-2.5">
                       <KeyChip>{tc.key}</KeyChip>
                     </td>
-                    <td className="max-w-80 px-2 py-2.5">
+                    <td className="w-full min-w-48 px-2 py-2.5">
                       <button
                         type="button"
                         onClick={() => openCase(tc.id)}
-                        className="truncate text-left font-medium hover:text-primary"
+                        title={tc.title}
+                        className="line-clamp-2 block w-full text-left font-medium break-words hover:text-primary"
                       >
                         {tc.title}
                       </button>

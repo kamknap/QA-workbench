@@ -116,7 +116,7 @@ def test_quote_not_in_text_shows_error_with_retry(page: Page, project: dict, use
     assert user.select("requirement_reviews", f"project_id=eq.{project['id']}") == []
 
 
-def test_polish_output_keeps_client_questions_in_english(page: Page, project: dict) -> None:
+def test_polish_output_also_for_client_questions(page: Page, project: dict) -> None:
     page.add_init_script("localStorage.setItem('qaw.uiLanguage', 'pl')")
     page.goto("/review")
     page.get_by_test_id("review-input").fill("Płatność ma być szybka.")
@@ -124,7 +124,7 @@ def test_polish_output_keeps_client_questions_in_english(page: Page, project: di
     expect(page.get_by_test_id("testability-justification")).to_contain_text("Główny cel")
     issue = page.get_by_test_id("review-issue").first
     expect(issue).to_contain_text("Niejasność")
-    expect(issue).to_contain_text("What exact result should the user see")
+    expect(issue).to_contain_text("Jaki dokładnie wynik ma zobaczyć użytkownik")
     expect(page.get_by_test_id("review-criteria")).to_contain_text("Zakładając użytkownik jest zalogowany")
 
 
@@ -176,3 +176,31 @@ def test_reviews_are_private_and_links_stay_in_project(
         assert bad.status == 400, bad.text()
     finally:
         other_user.delete_project(theirs["id"])
+
+
+def test_long_quote_and_question_stay_inside_the_panel(page: Page, project: dict) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto("/review")
+    # The mock quotes the first six words: make them long, as a long sentence quote would be.
+    long_words = " ".join(["możliwośćpolubieniapostównastroniegłównej"] * 6)
+    page.get_by_test_id("review-input").fill(long_words + " aby wyrazić, że coś mi się podoba.")
+    run_review(page)
+    expect(page.get_by_test_id("review-issue").first).to_be_visible()
+    overflow = page.evaluate(
+        "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    )
+    assert overflow <= 0, f"page scrolls sideways by {overflow}px"
+    panel = page.get_by_test_id("review-issues").bounding_box()
+    for card in page.get_by_test_id("review-issue").all():
+        box = card.bounding_box()
+        assert box["x"] + box["width"] <= panel["x"] + panel["width"] + 1
+
+
+def test_output_language_picker_on_review(page: Page, project: dict) -> None:
+    page.goto("/review")
+    page.get_by_test_id("output-language").get_by_role("radio", name="AI output in Polish").click()
+    page.goto("/scenarios")
+    expect(
+        page.get_by_test_id("output-language").get_by_role("radio", name="AI output in Polish")
+    ).to_be_checked()
+

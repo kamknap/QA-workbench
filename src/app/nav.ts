@@ -82,7 +82,7 @@ export const moduleNav: NavItem[] = [
     icon: FileSearch,
     testId: "nav-review",
   },
-  { labelKey: "nav.code", to: "/code", icon: Code2, stage: 4, disabled: true, testId: "nav-code" },
+  { labelKey: "nav.code", to: "/code", icon: Code2, testId: "nav-code" },
   {
     labelKey: "nav.debug",
     to: "/debug",

@@ -5,6 +5,7 @@ import polish from "./fixtures/bug_report.polish.json" with { type: "json" }
 import suggest from "./fixtures/requirements.suggest.json" with { type: "json" }
 import scenarios from "./fixtures/scenarios.generate.json" with { type: "json" }
 import review from "./fixtures/requirements.review.json" with { type: "json" }
+import codegen from "./fixtures/codegen.generate.json" with { type: "json" }
 
 /**
  * Mock mode (LLM_MOCK=true): deterministic fixtures, no quota used. The rest of
@@ -18,6 +19,9 @@ import review from "./fixtures/requirements.review.json" with { type: "json" }
  * the computed boundary values of the first field into the first case.
  * requirements.review quotes the first words of the requirement, so the quote
  * check passes; "#badquote" in the text makes it quote words that are not there.
+ * codegen.generate writes a page object, one test per input test case key and a
+ * conftest.py; it uses the first data-testid values of the pasted HTML as
+ * locators, or TODO_LOCATOR placeholders without HTML.
  */
 const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "system.ping": { en: ping, pl: ping },
@@ -25,6 +29,7 @@ const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "requirements.suggest": suggest,
   "scenarios.generate": scenarios,
   "requirements.review": review,
+  "codegen.generate": { en: codegen.en, pl: codegen.pl },
 }
 
 function mockSuggestions(prompt: string, lang: "en" | "pl") {
@@ -68,6 +73,81 @@ function mockReview(prompt: string, lang: "en" | "pl") {
   return r
 }
 
+const inputOf = (prompt: string, name: string) =>
+  new RegExp(`<input name="${name}">\\n([\\s\\S]*?)\\n</input>`).exec(prompt)?.[1] ?? ""
+
+function mockCodegen(prompt: string, lang: "en" | "pl") {
+  const f = codegen[lang]
+  const cases = [...inputOf(prompt, "test_cases").matchAll(/^(TC-\d+): (.+)$/gm)].map((m) => ({
+    key: m[1]!,
+    title: m[2]!,
+  }))
+  const html = inputOf(prompt, "html")
+  const ids = [...html.matchAll(/data-testid="([^"]+)"/g)].map((m) => m[1]!)
+  const loc = (i: number, label: string) =>
+    ids[i]
+      ? `page.get_by_test_id("${ids[i]}")`
+      : `page.get_by_role("button", name="TODO_LOCATOR: ${label}")`
+  const tests = (cases.length ? cases : [{ key: "", title: "Scenario" }]).map((c, i) =>
+    [
+      `def test_case_${i + 1}(page: Page) -> None:`,
+      `    """${c.key ? `${c.key}: ` : ""}${c.title}"""`,
+      "    app = AppPage(page)",
+      '    app.open("/")',
+      "    app.submit()",
+      "    expect(app.result).to_be_visible()",
+    ].join("\n")
+  )
+  return {
+    files: [
+      { path: "pages/__init__.py", content: "# Page objects.\n" },
+      {
+        path: "pages/app_page.py",
+        content: [
+          "from playwright.sync_api import Page",
+          "",
+          "",
+          "class AppPage:",
+          "    def __init__(self, page: Page) -> None:",
+          "        self.page = page",
+          `        self.submit_button = ${loc(0, "Submit")}`,
+          `        self.result = ${loc(1, "Result")}`,
+          "",
+          "    def open(self, path: str) -> None:",
+          "        self.page.goto(path)",
+          "",
+          "    def submit(self) -> None:",
+          "        self.submit_button.click()",
+          "",
+        ].join("\n"),
+      },
+      {
+        path: "tests/test_generated.py",
+        content:
+          `from playwright.sync_api import Page, expect\n\nfrom pages.app_page import AppPage\n\n\n${
+            tests.join("\n\n\n")
+          }\n`,
+      },
+      {
+        path: "conftest.py",
+        content: [
+          "import os",
+          "",
+          "import pytest",
+          "",
+          "",
+          '@pytest.fixture(scope="session")',
+          "def browser_context_args(browser_context_args):",
+          '    return {**browser_context_args, "base_url": os.environ.get("BASE_URL", "http://localhost:3000")}',
+          "",
+        ].join("\n"),
+      },
+    ],
+    assumptions: f.assumptions,
+    locatorWarnings: ids.length >= 2 ? [] : [f.placeholderWarning],
+  }
+}
+
 export class MockProvider implements LLMProvider {
   readonly model = "mock"
   readonly mock = true
@@ -85,6 +165,8 @@ export class MockProvider implements LLMProvider {
       ? mockSuggestions(text, req.meta.outputLanguage)
       : req.meta.task === "requirements.review"
       ? mockReview(text, req.meta.outputLanguage)
+      : req.meta.task === "codegen.generate"
+      ? mockCodegen(text, req.meta.outputLanguage)
       : req.meta.task === "scenarios.generate"
       ? mockScenarios(req.system, text, req.meta.outputLanguage)
       : structuredClone(fixture[req.meta.outputLanguage])

@@ -44,6 +44,21 @@ def test_output_language_follows_interface(page: Page, project: dict) -> None:
     )
 
 
+def test_output_language_picker_overrides_interface(page: Page, project: dict) -> None:
+    page.goto("/bug-report")
+    picker = page.get_by_test_id("output-language")
+    expect(picker.get_by_role("radio", name="AI output in English")).to_be_checked()
+    picker.get_by_role("radio", name="AI output in Polish").click()
+    page.get_by_test_id("raw-notes").fill("rabat znika")
+    page.get_by_role("button", name="Generate").click()
+    expect(page.get_by_label("Title")).to_have_value(
+        "Kod rabatowy znika z koszyka po zmianie ilości produktu"
+    )
+    # The choice is the same setting as in Settings, so it sticks after a reload.
+    page.reload()
+    expect(page.get_by_test_id("output-language").get_by_role("radio", name="AI output in Polish")).to_be_checked()
+
+
 TITLE_EN = "Discount code is removed from the cart after changing item quantity"
 
 

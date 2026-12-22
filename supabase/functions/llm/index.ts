@@ -7,6 +7,7 @@ import { createSupabaseContext } from "@supabase/server"
 import { GeminiProvider, type LLMProvider } from "./provider.ts"
 import { MockProvider } from "./mock-provider.ts"
 import { type Deps, handle, type ProjectRow, type UserDb } from "./handler.ts"
+import type { SelectedTestCase } from "./tasks/types.ts"
 
 const BUCKET = "screenshots"
 
@@ -75,6 +76,15 @@ const deps: Deps = {
           .in("id", ids)
         if (error) throw error
         return (data ?? []) as { key: string; title: string; body: string }[]
+      },
+      async testCasesByIds(projectId, ids) {
+        const { data, error } = await sb
+          .from("test_cases")
+          .select("key, title, preconditions, steps")
+          .eq("project_id", projectId)
+          .in("id", ids)
+        if (error) throw error
+        return (data ?? []) as SelectedTestCase[]
       },
       async downloadImage(path) {
         const { data, error } = await sb.storage.from(BUCKET).download(path)

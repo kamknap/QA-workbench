@@ -217,7 +217,7 @@ export const reviewIssueSchema = z.object({
   /** Exact words from the text; empty when the issue is about something missing. */
   quote: z.string().trim().max(500),
   explanation: z.string().trim().min(1).max(1000),
-  /** Always in English (SPEC 5.5), whatever the output language. */
+  /** In the output language, like the other fields (owner decision 2026-12-22). */
   questionForClient: z.string().trim().min(1).max(500),
 })
 export type ReviewIssue = z.infer<typeof reviewIssueSchema>
@@ -237,6 +237,48 @@ export const requirementReviewOutputSchema = z.object({
   testabilityJustification: z.string().trim().min(1).max(1000),
 })
 export type RequirementReview = z.infer<typeof requirementReviewOutputSchema>
+
+// ---- codegen.generate (SPEC 5.6) -----------------------------------------------
+
+export const MAX_CODEGEN_CASES = 5
+export const MAX_STRUCTURE = 30000
+/** Stage 4A: web only (Playwright Python); desktop and mobile come in 4B. */
+export const codegenTargetSchema = z.enum(["web"])
+export type CodegenTarget = z.infer<typeof codegenTargetSchema>
+
+export const codegenInputSchema = z
+  .object({
+    /** Saved test cases (ids); the function loads them through RLS. */
+    testCaseIds: z.array(z.uuid()).max(MAX_CODEGEN_CASES).default([]),
+    /** Free scenario text, when no saved test case is picked. */
+    scenario: z.string().trim().max(8000).default(""),
+    target: codegenTargetSchema,
+    /** HTML/DOM snippet (web), already cleaned by the client. */
+    structure: z.string().trim().max(MAX_STRUCTURE).default(""),
+    /** Where the app runs, written into conftest.py; may be empty. */
+    baseUrl: z.union([z.literal(""), z.url().max(500)]).default(""),
+  })
+  .strict()
+  .refine((i) => i.testCaseIds.length > 0 || i.scenario !== "", {
+    message: "Pick a saved test case or paste a scenario.",
+    path: ["scenario"],
+  })
+export type CodegenInput = z.input<typeof codegenInputSchema>
+
+export const codeFileSchema = z.object({
+  path: z.string().trim().min(1).max(120),
+  content: z.string().min(1).max(30000),
+})
+
+/** Paths, test case keys and locators are checked against the input by the task. */
+export const codegenOutputSchema = z.object({
+  files: z.array(codeFileSchema).min(1).max(10),
+  /** What the code takes for granted (in the output language). */
+  assumptions: z.array(z.string().trim().min(1).max(500)).max(10),
+  /** Fragile or placeholder locators, missing ids (in the output language). */
+  locatorWarnings: z.array(z.string().trim().min(1).max(500)).max(20),
+})
+export type CodegenOutput = z.infer<typeof codegenOutputSchema>
 
 // ---- registry ---------------------------------------------------------------
 
@@ -260,6 +302,11 @@ export const taskContracts = {
   "requirements.review": {
     input: requirementReviewInputSchema,
     output: requirementReviewOutputSchema,
+    needsProject: true,
+  },
+  "codegen.generate": {
+    input: codegenInputSchema,
+    output: codegenOutputSchema,
     needsProject: true,
   },
 } as const
