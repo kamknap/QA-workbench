@@ -46,19 +46,19 @@
         "type": "ambiguity",
         "quote": "{first_words}",
         "explanation": "Sformułowanie nie mówi, jakie dokładnie zachowanie jest oczekiwane, więc nie da się go jednoznacznie sprawdzić.",
-        "questionForClient": "What exact result should the user see when this happens?"
+        "questionForClient": "Jaki dokładnie wynik ma zobaczyć użytkownik, gdy to się stanie?"
       },
       {
         "type": "missing_acceptance_criteria",
         "quote": "",
         "explanation": "Wymaganie nie ma kryteriów akceptacji, które rozstrzygają, kiedy jest spełnione.",
-        "questionForClient": "Which conditions must be true for this requirement to be accepted?"
+        "questionForClient": "Jakie warunki muszą być spełnione, żeby to wymaganie zostało zaakceptowane?"
       },
       {
         "type": "unhandled_edge_case",
         "quote": "",
         "explanation": "Nie wiadomo, co ma się stać przy błędnych danych albo utracie połączenia.",
-        "questionForClient": "What should happen when the input is invalid or the connection is lost?"
+        "questionForClient": "Co ma się stać, gdy dane są błędne albo zostanie utracone połączenie?"
       }
     ],
     "suggestedAcceptanceCriteria": [

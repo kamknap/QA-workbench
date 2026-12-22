@@ -9,6 +9,7 @@ import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { CopyButton } from "@/components/CopyButton"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
+import { OutputLanguagePicker } from "@/components/OutputLanguagePicker"
 import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
 import { NoProjectState } from "@/components/NoProjectState"
 import { ScreenshotPicker } from "@/components/ScreenshotPicker"
@@ -20,7 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { TestCaseSheet } from "@/features/test-cases/TestCaseSheet"
-import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
+import { testCasesToJiraMarkdown, testCasesToPlainText } from "@/lib/format/test-cases"
 import { callLlm } from "@/lib/llm"
 import {
   useAssets,
@@ -300,9 +301,7 @@ export function ScenariosPage() {
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] text-muted-foreground">
-                  {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
-                </span>
+                <OutputLanguagePicker />
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" onClick={addManualCase} data-testid="add-manual-case">
                     <PenLine /> {t("sc.addManually")}
@@ -366,6 +365,13 @@ export function ScenariosPage() {
                       getText={() => testCasesToJiraMarkdown(accepted, lang)}
                       disabled={accepted.length === 0}
                       data-testid="copy-cases-jira"
+                    />
+                    <CopyButton
+                      label={t("br.textLabel")}
+                      aria-label={t("sc.copyAcceptedText")}
+                      getText={() => testCasesToPlainText(accepted, lang)}
+                      disabled={accepted.length === 0}
+                      data-testid="copy-cases-text"
                     />
                     <Button
                       size="sm"

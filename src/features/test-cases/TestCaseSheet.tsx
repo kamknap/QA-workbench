@@ -25,7 +25,7 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { toNewTestCase } from "@/lib/api"
-import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
+import { testCasesToJiraMarkdown, testCasesToPlainText } from "@/lib/format/test-cases"
 import {
   useCreateTestCases,
   useDeleteTestCases,
@@ -367,6 +367,12 @@ function Editor({
             label="Jira"
             aria-label={t("br.copyJira")}
             getText={() => testCasesToJiraMarkdown([withKeys()], out)}
+          />
+          <CopyButton
+            label={t("br.textLabel")}
+            aria-label={t("br.copyText")}
+            getText={() => testCasesToPlainText([withKeys()], out)}
+            data-testid="copy-tc-text"
           />
           <Button
             size="sm"

@@ -23,14 +23,13 @@ export const requirementsReview: TaskDefinition<"requirements.review"> = {
       "Rules for the fields:",
       "- quote: the exact words from the requirement the issue is about, copied character for character (at most one sentence). Use an empty string only when the issue is about something that is missing from the text.",
       "- explanation: why it is a problem for testing, in one or two sentences.",
-      "- questionForClient: one clear question to the client that would resolve the issue. Always write it in English, whatever the language of the other fields.",
+      "- questionForClient: one clear question to the client that would resolve the issue.",
       "- suggestedAcceptanceCriteria: 3 to 8 testable criteria as given / when / then parts (without the words Given, When, Then), covering the main flow and the issues found.",
       "- testabilityScore: 1 (cannot be tested as written) to 5 (every statement is clear and checkable); testabilityJustification explains the score in one or two sentences.",
       "If the requirement is good, return few or no issues and a high score; do not invent problems.",
       images.length > 0 &&
       "Screenshots of the application are attached; use them to spot states and fields the requirement does not cover.",
       commonRules(outputLanguage),
-      "Exception: questionForClient is always in English.",
     ]
       .filter(Boolean)
       .join("\n"),

@@ -179,3 +179,24 @@ def test_export_filtered_and_selected_cases(page: Page, project: dict, user: Sup
     assert "Feature: Test cases without a requirement" in feature
     assert "@TC-002 @smoke" in feature
     assert "TC-001" not in feature
+
+
+def test_long_titles_wrap_instead_of_covering_the_type(page: Page, project: dict, user: SupabaseUser) -> None:
+    page.set_viewport_size({"width": 1440, "height": 900})
+    add_tc(user, project, "TC-001", "Verify loading indicator when fetching a large number of posts on a slow network")
+    page.goto("/test-cases")
+    row = page.get_by_test_id("tc-row-TC-001")
+    title = row.get_by_role("button", name="Verify loading indicator").bounding_box()
+    type_cell = row.get_by_text("Positive").bounding_box()
+    assert title["x"] + title["width"] <= type_cell["x"], "title runs into the Type column"
+
+
+def test_copy_selected_as_plain_text(page: Page, project: dict, user: SupabaseUser) -> None:
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    add_tc(user, project, "TC-001", "Cart shows the discount")
+    page.goto("/test-cases")
+    page.get_by_test_id("tc-row-TC-001").get_by_role("checkbox").check()
+    page.get_by_test_id("copy-selected-text").click()
+    text = page.evaluate("navigator.clipboard.readText()")
+    assert text.startswith("TC-001: Cart shows the discount")
+    assert "1. Open the cart" in text and "||" not in text

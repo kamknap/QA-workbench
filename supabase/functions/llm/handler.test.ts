@@ -631,15 +631,15 @@ Deno.test("requirements.review returns issues whose quotes are in the text", asy
   assertEquals(body.data.issues[0].quote, "As a customer I want to")
   assertEquals(body.data.testabilityScore, 2)
   assert(promptText(f.calls[0]).includes('<input name="requirement">\nAs a customer'))
-  assert(f.calls[0].system.includes("questionForClient is always in English"))
+  assert(!f.calls[0].system.includes("always in English"))
 })
 
-Deno.test("requirements.review asks English questions also for Polish output", async () => {
+Deno.test("requirements.review writes client questions in Polish for Polish output", async () => {
   const f = fake()
   const body = await (await handle(reviewReq("Jako klient chcę płacić szybko.", "pl"), f.deps))
     .json()
   assert(body.data.testabilityJustification.startsWith("Główny cel"))
-  assert(body.data.issues[0].questionForClient.startsWith("What"))
+  assert(body.data.issues[0].questionForClient.startsWith("Jaki"))
   assert(f.calls[0].system.includes("in Polish"))
 })
 

@@ -76,7 +76,7 @@ export function ReviewResultView({
   }
 
   return (
-    <div className="grid gap-4" data-testid="review-result">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4" data-testid="review-result">
       <Panel surface="raised">
         <div className="flex items-start gap-4">
           <div
@@ -142,11 +142,11 @@ export function ReviewResultView({
         {result.issues.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("rev.noIssues")}</p>
         ) : (
-          <ol className="grid gap-3" data-testid="review-issues">
+          <ol className="grid grid-cols-[minmax(0,1fr)] gap-3" data-testid="review-issues">
             {result.issues.map((issue, i) => (
               <li
                 key={i}
-                className="grid gap-1.5 rounded-xl border p-3"
+                className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5 rounded-xl border p-3 break-words"
                 data-testid="review-issue"
                 data-type={issue.type}
               >
@@ -164,7 +164,7 @@ export function ReviewResultView({
                     <button
                       type="button"
                       onClick={() => focus(i)}
-                      className="flex min-w-0 items-center gap-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
+                      className="flex max-w-full min-w-0 items-center gap-1 text-left text-[13px] text-muted-foreground hover:text-foreground"
                       aria-label={t("rev.showQuote", { n: i + 1 })}
                     >
                       <TextQuote className="size-3.5 shrink-0" aria-hidden />
@@ -175,7 +175,7 @@ export function ReviewResultView({
                 <p className="text-sm">{issue.explanation}</p>
                 <p className="text-sm">
                   <span className="text-muted-foreground">{t("rev.question")}: </span>
-                  <span lang="en">{issue.questionForClient}</span>
+                  <span lang={lang}>{issue.questionForClient}</span>
                 </p>
               </li>
             ))}

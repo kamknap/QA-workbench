@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { filterTestCases, type CoverageFilter } from "@/lib/coverage"
-import { testCasesToJiraMarkdown } from "@/lib/format/test-cases"
+import { testCasesToJiraMarkdown, testCasesToPlainText } from "@/lib/format/test-cases"
 import {
   useDeleteTestCases,
   useLinks,
@@ -260,6 +260,12 @@ export function TestCasesPage() {
                 aria-label={t("tcl.copySelected")}
                 getText={() => testCasesToJiraMarkdown(selectedCases, out)}
               />
+              <CopyButton
+                label={t("br.textLabel")}
+                aria-label={t("tcl.copySelectedText")}
+                getText={() => testCasesToPlainText(selectedCases, out)}
+                data-testid="copy-selected-text"
+              />
               <Button
                 variant="ghost"
                 size="sm"
@@ -346,11 +352,12 @@ export function TestCasesPage() {
                     <td className="px-2 py-2.5">
                       <KeyChip>{tc.key}</KeyChip>
                     </td>
-                    <td className="max-w-80 px-2 py-2.5">
+                    <td className="w-full min-w-48 px-2 py-2.5">
                       <button
                         type="button"
                         onClick={() => openCase(tc.id)}
-                        className="truncate text-left font-medium hover:text-primary"
+                        title={tc.title}
+                        className="line-clamp-2 block w-full text-left font-medium break-words hover:text-primary"
                       >
                         {tc.title}
                       </button>

@@ -217,7 +217,7 @@ export const reviewIssueSchema = z.object({
   /** Exact words from the text; empty when the issue is about something missing. */
   quote: z.string().trim().max(500),
   explanation: z.string().trim().min(1).max(1000),
-  /** Always in English (SPEC 5.5), whatever the output language. */
+  /** In the output language, like the other fields (owner decision 2026-12-22). */
   questionForClient: z.string().trim().min(1).max(500),
 })
 export type ReviewIssue = z.infer<typeof reviewIssueSchema>

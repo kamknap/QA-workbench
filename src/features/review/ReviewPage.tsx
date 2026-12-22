@@ -8,6 +8,7 @@ import { useI18n, useOutputLanguage } from "@/app/providers/language"
 import { AiActionButton } from "@/components/AiActionButton"
 import { ConfidentialNotice } from "@/components/ConfidentialNotice"
 import { GenerateError, GeneratingState } from "@/components/GeneratingState"
+import { OutputLanguagePicker } from "@/components/OutputLanguagePicker"
 import { EmptyState, ModuleLayout, PageHeader, Panel, RunMarker } from "@/components/ModuleLayout"
 import { NoProjectState } from "@/components/NoProjectState"
 import { ScreenshotPicker } from "@/components/ScreenshotPicker"
@@ -223,11 +224,7 @@ export function ReviewPage() {
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[12px] text-muted-foreground">
-                    {t("br.outputLanguage")} <span className="font-mono uppercase">{lang}</span>
-                    {" · "}
-                    {t("rev.questionsInEnglish")}
-                  </span>
+                  <OutputLanguagePicker />
                   <AiActionButton
                     onClick={() => gen.run()}
                     disabled={!canReview || gen.state.status === "loading"}
