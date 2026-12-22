@@ -80,8 +80,6 @@ export const moduleNav: NavItem[] = [
     labelKey: "nav.review",
     to: "/review",
     icon: FileSearch,
-    stage: 3,
-    disabled: true,
     testId: "nav-review",
   },
   { labelKey: "nav.code", to: "/code", icon: Code2, stage: 4, disabled: true, testId: "nav-code" },

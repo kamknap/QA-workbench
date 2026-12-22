@@ -4,6 +4,7 @@ import ping from "./fixtures/system.ping.json" with { type: "json" }
 import polish from "./fixtures/bug_report.polish.json" with { type: "json" }
 import suggest from "./fixtures/requirements.suggest.json" with { type: "json" }
 import scenarios from "./fixtures/scenarios.generate.json" with { type: "json" }
+import review from "./fixtures/requirements.review.json" with { type: "json" }
 
 /**
  * Mock mode (LLM_MOCK=true): deterministic fixtures, no quota used. The rest of
@@ -15,12 +16,15 @@ import scenarios from "./fixtures/scenarios.generate.json" with { type: "json" }
  * scenarios.generate returns the smallest count the depth allows, spreads the
  * requested techniques and the input requirement keys over the cases, and puts
  * the computed boundary values of the first field into the first case.
+ * requirements.review quotes the first words of the requirement, so the quote
+ * check passes; "#badquote" in the text makes it quote words that are not there.
  */
 const fixtures: Record<string, { en: unknown; pl: unknown }> = {
   "system.ping": { en: ping, pl: ping },
   "bug_report.polish": polish,
   "requirements.suggest": suggest,
   "scenarios.generate": scenarios,
+  "requirements.review": review,
 }
 
 function mockSuggestions(prompt: string, lang: "en" | "pl") {
@@ -55,6 +59,15 @@ function mockScenarios(system: string, prompt: string, lang: "en" | "pl") {
   }
 }
 
+function mockReview(prompt: string, lang: "en" | "pl") {
+  const text = /<input name="requirement">\n([\s\S]*?)\n<\/input>/.exec(prompt)?.[1] ?? ""
+  const words = text.trim().split(/\s+/).slice(0, 6).join(" ")
+  const quote = text.includes("#badquote") ? "words that are not in the text" : words
+  const r = structuredClone(review[lang])
+  r.issues = r.issues.map((i) => (i.quote === "{first_words}" ? { ...i, quote } : i))
+  return r
+}
+
 export class MockProvider implements LLMProvider {
   readonly model = "mock"
   readonly mock = true
@@ -70,6 +83,8 @@ export class MockProvider implements LLMProvider {
       ? { unexpected: "shape" }
       : req.meta.task === "requirements.suggest"
       ? mockSuggestions(text, req.meta.outputLanguage)
+      : req.meta.task === "requirements.review"
+      ? mockReview(text, req.meta.outputLanguage)
       : req.meta.task === "scenarios.generate"
       ? mockScenarios(req.system, text, req.meta.outputLanguage)
       : structuredClone(fixture[req.meta.outputLanguage])

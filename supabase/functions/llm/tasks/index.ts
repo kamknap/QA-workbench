@@ -1,5 +1,6 @@
 import type { TaskName } from "../../_shared/tasks.ts"
 import { bugReportPolish } from "./bug-report-polish.ts"
+import { requirementsReview } from "./requirements-review.ts"
 import { requirementsSuggest } from "./requirements-suggest.ts"
 import { scenariosGenerate } from "./scenarios-generate.ts"
 import { systemPing } from "./system-ping.ts"
@@ -11,4 +12,5 @@ export const tasks: { [T in TaskName]: TaskDefinition<T> } = {
   "bug_report.polish": bugReportPolish,
   "requirements.suggest": requirementsSuggest,
   "scenarios.generate": scenariosGenerate,
+  "requirements.review": requirementsReview,
 }

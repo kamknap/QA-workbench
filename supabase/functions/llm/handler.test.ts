@@ -558,3 +558,50 @@ Deno.test("scenarios.generate is refused for a confidential project", async () =
   assertEquals((await res.json()).error.code, "confidential_project")
   assertEquals(f.calls.length, 0)
 })
+
+const reviewReq = (text: string, outputLanguage = "en") =>
+  post({ task: "requirements.review", projectId: PROJECT_ID, outputLanguage, input: { text } })
+
+Deno.test("requirements.review returns issues whose quotes are in the text", async () => {
+  const f = fake()
+  const res = await handle(
+    reviewReq("As a customer I want to pay quickly, so that checkout is fast."),
+    f.deps,
+  )
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  assertEquals(body.data.issues[0].quote, "As a customer I want to")
+  assertEquals(body.data.testabilityScore, 2)
+  assert(promptText(f.calls[0]).includes('<input name="requirement">\nAs a customer'))
+  assert(f.calls[0].system.includes("questionForClient is always in English"))
+})
+
+Deno.test("requirements.review asks English questions also for Polish output", async () => {
+  const f = fake()
+  const body = await (await handle(reviewReq("Jako klient chcę płacić szybko.", "pl"), f.deps))
+    .json()
+  assert(body.data.testabilityJustification.startsWith("Główny cel"))
+  assert(body.data.issues[0].questionForClient.startsWith("What"))
+  assert(f.calls[0].system.includes("in Polish"))
+})
+
+Deno.test("requirements.review retries and fails when a quote is not in the text", async () => {
+  const f = fake()
+  const res = await handle(reviewReq("Pay quickly #badquote"), f.deps)
+  assertEquals(res.status, 422)
+  assertEquals((await res.json()).error.code, "invalid_model_output")
+  assertEquals(f.calls.length, 2)
+})
+
+Deno.test("requirements.review rejects empty and too long text", async () => {
+  const f = fake()
+  assertEquals((await handle(reviewReq("   "), f.deps)).status, 400)
+  assertEquals((await handle(reviewReq("x".repeat(8001)), f.deps)).status, 400)
+  assertEquals(f.calls.length, 0)
+})
+
+Deno.test("requirements.review is refused for a confidential project", async () => {
+  const f = fake({ projectRow: project({ is_confidential: true }) })
+  const res = await handle(reviewReq("Pay quickly"), f.deps)
+  assertEquals((await res.json()).error.code, "confidential_project")
+})

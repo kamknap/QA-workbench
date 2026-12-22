@@ -1,0 +1,84 @@
+{
+  "en": {
+    "issues": [
+      {
+        "type": "ambiguity",
+        "quote": "{first_words}",
+        "explanation": "The wording does not say exactly which behaviour is expected, so it cannot be checked one way.",
+        "questionForClient": "What exact result should the user see when this happens?"
+      },
+      {
+        "type": "missing_acceptance_criteria",
+        "quote": "",
+        "explanation": "The requirement has no acceptance criteria that decide when it is met.",
+        "questionForClient": "Which conditions must be true for this requirement to be accepted?"
+      },
+      {
+        "type": "unhandled_edge_case",
+        "quote": "",
+        "explanation": "It is not said what happens with invalid input or a lost connection.",
+        "questionForClient": "What should happen when the input is invalid or the connection is lost?"
+      }
+    ],
+    "suggestedAcceptanceCriteria": [
+      {
+        "given": "the user is signed in",
+        "when": "they complete the action with valid data",
+        "then": "they see a confirmation and the change is saved"
+      },
+      {
+        "given": "the user is signed in",
+        "when": "they enter invalid data",
+        "then": "they see an error next to the field and nothing is saved"
+      },
+      {
+        "given": "the connection is lost",
+        "when": "the user completes the action",
+        "then": "they see a message that they can try again"
+      }
+    ],
+    "testabilityScore": 2,
+    "testabilityJustification": "The main goal is clear, but acceptance criteria and error handling are missing."
+  },
+  "pl": {
+    "issues": [
+      {
+        "type": "ambiguity",
+        "quote": "{first_words}",
+        "explanation": "Sformułowanie nie mówi, jakie dokładnie zachowanie jest oczekiwane, więc nie da się go jednoznacznie sprawdzić.",
+        "questionForClient": "What exact result should the user see when this happens?"
+      },
+      {
+        "type": "missing_acceptance_criteria",
+        "quote": "",
+        "explanation": "Wymaganie nie ma kryteriów akceptacji, które rozstrzygają, kiedy jest spełnione.",
+        "questionForClient": "Which conditions must be true for this requirement to be accepted?"
+      },
+      {
+        "type": "unhandled_edge_case",
+        "quote": "",
+        "explanation": "Nie wiadomo, co ma się stać przy błędnych danych albo utracie połączenia.",
+        "questionForClient": "What should happen when the input is invalid or the connection is lost?"
+      }
+    ],
+    "suggestedAcceptanceCriteria": [
+      {
+        "given": "użytkownik jest zalogowany",
+        "when": "wykona akcję z poprawnymi danymi",
+        "then": "widzi potwierdzenie, a zmiana jest zapisana"
+      },
+      {
+        "given": "użytkownik jest zalogowany",
+        "when": "poda niepoprawne dane",
+        "then": "widzi komunikat błędu przy polu i nic nie jest zapisane"
+      },
+      {
+        "given": "połączenie zostało utracone",
+        "when": "użytkownik wykona akcję",
+        "then": "widzi informację, że może spróbować ponownie"
+      }
+    ],
+    "testabilityScore": 2,
+    "testabilityJustification": "Główny cel jest jasny, ale brakuje kryteriów akceptacji i obsługi błędów."
+  }
+}

@@ -5,6 +5,7 @@
  */
 import { z } from "zod"
 import { DAY_MS, LLM_LIMITS } from "@shared/limits.ts"
+import { requirementReviewOutputSchema, type RequirementReview } from "@shared/tasks.ts"
 import type { Database } from "@/lib/database.types"
 import {
   bugReportSchema,
@@ -21,6 +22,7 @@ import {
   type Project,
   type ProjectAsset,
   type Requirement,
+  type RequirementReviewRecord,
   type RequirementTestLink,
   type TestCase,
 } from "@/lib/schemas"
@@ -63,6 +65,12 @@ const TEST_CASE_SELECT = "*, requirement_test_links(requirements(key))"
 export const SCREENSHOT_BUCKET = "screenshots"
 /** Signed URLs for screenshots live this long (seconds). */
 const SIGNED_URL_TTL = 60 * 60
+
+export interface ReviewScore {
+  requirementId: string
+  score: number
+  createdAt: string
+}
 
 export interface SaveBugReport {
   id?: string
@@ -333,6 +341,86 @@ export const api = {
       if (res.error?.code === "23505" && attempt === 0) continue
       return requirementFromRow(check(res))
     }
+  },
+
+  // ---- requirement reviews (SPEC 5.5) ------------------------------------------
+  /** The project's latest reviews, newest first. */
+  listReviews: async (projectId: string, limit = 20): Promise<RequirementReviewRecord[]> =>
+    check(
+      await supabase
+        .from("requirement_reviews")
+        .select("*, requirements(key)")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: false })
+        .limit(limit),
+    ).flatMap((r) => {
+      // Rows are written from validated output; skip one that no longer parses.
+      const result = requirementReviewOutputSchema.safeParse(r.result)
+      if (!result.success) return []
+      return [
+        {
+          id: r.id,
+          projectId: r.project_id,
+          requirementId: r.requirement_id,
+          requirementKey: r.requirements?.key ?? null,
+          inputText: r.input_text,
+          result: result.data,
+          outputLanguage: r.output_language === "pl" ? ("pl" as const) : ("en" as const),
+          createdAt: r.created_at,
+        },
+      ]
+    }),
+
+  /** Score and time of every review linked to a requirement (for the list badge). */
+  listReviewScores: async (projectId: string): Promise<ReviewScore[]> =>
+    check(
+      await supabase
+        .from("requirement_reviews")
+        .select("requirement_id, testability_score, created_at")
+        .eq("project_id", projectId)
+        .not("requirement_id", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1000),
+    ).map((r) => ({
+      requirementId: r.requirement_id!,
+      score: r.testability_score,
+      createdAt: r.created_at,
+    })),
+
+  saveReview: async (v: {
+    projectId: string
+    requirementId: string | null
+    inputText: string
+    result: RequirementReview
+    outputLanguage: "en" | "pl"
+  }): Promise<string> =>
+    check<{ id: string }>(
+      await supabase
+        .from("requirement_reviews")
+        .insert({
+          project_id: v.projectId,
+          requirement_id: v.requirementId,
+          input_text: v.inputText,
+          result: v.result,
+          testability_score: v.result.testabilityScore,
+          output_language: v.outputLanguage,
+        })
+        .select("id")
+        .single(),
+    ).id,
+
+  /** Links a review of pasted text to the requirement saved from it. */
+  linkReview: async (id: string, requirementId: string): Promise<void> => {
+    check(
+      await supabase
+        .from("requirement_reviews")
+        .update({ requirement_id: requirementId })
+        .eq("id", id),
+    )
+  },
+
+  deleteReview: async (id: string): Promise<void> => {
+    check(await supabase.from("requirement_reviews").delete().eq("id", id))
   },
 
   deleteRequirement: async (id: string): Promise<void> => {

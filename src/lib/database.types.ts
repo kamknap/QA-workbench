@@ -263,6 +263,61 @@ export type Database = {
         }
         Relationships: []
       }
+      requirement_reviews: {
+        Row: {
+          created_at: string
+          id: string
+          input_text: string
+          output_language: string
+          owner_id: string
+          project_id: string
+          requirement_id: string | null
+          result: NonNullable<Json>
+          testability_score: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          input_text: string
+          output_language?: string
+          owner_id?: string
+          project_id: string
+          requirement_id?: string | null
+          result: NonNullable<Json>
+          testability_score: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          input_text?: string
+          output_language?: string
+          owner_id?: string
+          project_id?: string
+          requirement_id?: string | null
+          result?: NonNullable<Json>
+          testability_score?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "requirement_reviews_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "requirement_reviews_requirement_id_fkey"
+            columns: ["requirement_id"]
+            isOneToOne: false
+            referencedRelation: "requirements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requirement_test_links: {
         Row: {
           created_at: string
