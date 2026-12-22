@@ -428,6 +428,51 @@ export type Database = {
         }
         Relationships: []
       }
+      regression_runs: {
+        Row: {
+          change_text: string
+          created_at: string
+          id: string
+          output_language: string
+          owner_id: string
+          project_id: string
+          requirement_ids: string[]
+          result: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          change_text: string
+          created_at?: string
+          id?: string
+          output_language?: string
+          owner_id?: string
+          project_id: string
+          requirement_ids?: string[]
+          result: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          change_text?: string
+          created_at?: string
+          id?: string
+          output_language?: string
+          owner_id?: string
+          project_id?: string
+          requirement_ids?: string[]
+          result?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "regression_runs_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       requirement_reviews: {
         Row: {
           created_at: string

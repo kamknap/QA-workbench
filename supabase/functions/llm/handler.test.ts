@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "@std/assert"
 import { type Deps, handle, modelSchema, type ProjectRow, type UserDb } from "./handler.ts"
 import { MockProvider } from "./mock-provider.ts"
-import type { SelectedTestCase } from "./tasks/types.ts"
+import type { LibraryCase, SelectedTestCase } from "./tasks/types.ts"
 import {
   type GenerateRequest,
   type LLMProvider,
@@ -43,6 +43,8 @@ function fake(opts: {
   saved?: Record<string, { key: string; title: string; body: string }>
   /** Test cases by id, as the project holds them. */
   cases?: Record<string, SelectedTestCase>
+  /** The project's test case library, newest first. */
+  library?: LibraryCase[]
 } = {}): Fake {
   const usage: Fake["usage"] = []
   const calls: GenerateRequest[] = []
@@ -64,6 +66,7 @@ function fake(opts: {
       Promise.resolve(ids.flatMap((id) => (opts.saved?.[id] ? [opts.saved[id]] : []))),
     testCasesByIds: (_p, ids) =>
       Promise.resolve(ids.flatMap((id) => (opts.cases?.[id] ? [opts.cases[id]] : []))),
+    testCaseLibrary: (_p, limit) => Promise.resolve((opts.library ?? []).slice(0, limit)),
     downloadImage: () =>
       Promise.resolve({ mimeType: "image/png", bytes: new Uint8Array([1, 2, 3]) }),
     countCalls: (since) => {
@@ -1255,5 +1258,158 @@ Deno.test("testdata.generate validates the fields and is refused for a confident
   assertEquals((await handle(tdReq({ fields: [{ name: "x", type: "uuid" }] }), f.deps)).status, 400)
   const g = fake({ projectRow: project({ is_confidential: true }) })
   assertEquals((await (await handle(tdReq(), g.deps)).json()).error.code, "confidential_project")
+  assertEquals(f.calls.length + g.calls.length, 0)
+})
+
+// ---- regression.select ----------------------------------------------------------
+
+const REQ_CHANGED = "77777777-7777-4777-8777-777777777777"
+const LIB: LibraryCase[] = [
+  {
+    key: "TC-004",
+    title: "Discount code lowers the order total",
+    type: "positive",
+    priority: "high",
+    tags: ["checkout"],
+    requirementKeys: [],
+  },
+  {
+    key: "TC-003",
+    title: "Login with a valid password",
+    type: "positive",
+    priority: "high",
+    tags: [],
+    requirementKeys: ["REQ-1"],
+  },
+  {
+    key: "TC-002",
+    title: "Order total includes shipping",
+    type: "positive",
+    priority: "medium",
+    tags: [],
+    requirementKeys: [],
+  },
+  {
+    key: "TC-001",
+    title: "Profile photo upload",
+    type: "positive",
+    priority: "low",
+    tags: [],
+    requirementKeys: ["REQ-2"],
+  },
+]
+const regReq = (input: Record<string, unknown> = {}, outputLanguage = "en") =>
+  post({
+    task: "regression.select",
+    projectId: PROJECT_ID,
+    outputLanguage,
+    input: { changeText: "The order total now applies the discount after shipping.", ...input },
+  })
+const regAnswer = (selected: unknown[]): LLMProvider => ({
+  model: "m",
+  mock: false,
+  generate: () =>
+    Promise.resolve({
+      json: { selected, areas: [], untestedAreas: [] },
+      usage: { inputTokens: 1, outputTokens: 1 },
+    }),
+})
+
+Deno.test("regression.select ranks library cases for the change", async () => {
+  const f = fake({ library: LIB })
+  const res = await handle(regReq(), f.deps)
+  assertEquals(res.status, 200)
+  const body = await res.json()
+  assertEquals(
+    body.data.selected.map((s: { testCaseKey: string; risk: string }) =>
+      `${s.testCaseKey}:${s.risk}`
+    ),
+    ["TC-004:high", "TC-002:high"],
+  )
+  assertEquals(body.data.untestedAreas[0].area, "Refunds")
+  const prompt = promptText(f.calls[0])
+  assert(prompt.includes("TC-003 | Login with a valid password | positive, high | covers: REQ-1"))
+  assert(
+    prompt.includes(
+      "TC-004 | Discount code lowers the order total | positive, high | tags: checkout",
+    ),
+  )
+})
+
+Deno.test("regression.select always adds cases linked to picked requirements", async () => {
+  const f = fake({
+    library: LIB,
+    saved: {
+      [REQ_CHANGED]: { key: "REQ-2", title: "Profile photo", body: "Users can upload a photo." },
+    },
+  })
+  const body = await (await handle(regReq({ requirementIds: [REQ_CHANGED] }, "pl"), f.deps)).json()
+  assertEquals(body.data.selected[0], {
+    testCaseKey: "TC-001",
+    risk: "high",
+    rationale: "Powiązany z wymaganiem, którego dotyczy zmiana.",
+    linked: true,
+  })
+  assert(
+    promptText(f.calls[0]).includes('<input name="changed_requirements">\nREQ-2: Profile photo'),
+  )
+})
+
+Deno.test("regression.select removes repeats, sorts by risk and marks linked cases", async () => {
+  const f = fake({
+    library: LIB,
+    provider: regAnswer([
+      { testCaseKey: "TC-002", risk: "low", rationale: "r" },
+      { testCaseKey: "TC-001", risk: "medium", rationale: "r" },
+      { testCaseKey: "TC-002", risk: "high", rationale: "again" },
+    ]),
+    saved: { [REQ_CHANGED]: { key: "REQ-2", title: "t", body: "" } },
+  })
+  const body = await (await handle(regReq({ requirementIds: [REQ_CHANGED] }), f.deps)).json()
+  assertEquals(
+    body.data.selected.map((s: { testCaseKey: string; risk: string; linked: boolean }) =>
+      `${s.testCaseKey}:${s.risk}:${s.linked}`
+    ),
+    ["TC-001:medium:true", "TC-002:low:false"],
+  )
+})
+
+Deno.test("regression.select retries on a key not in the library, then names it", async () => {
+  const f = fake({ library: LIB })
+  const err =
+    (await (await handle(regReq({ changeText: "Order total #badkey" }), f.deps)).json()).error
+  assertEquals(err.code, "invalid_model_output")
+  assertEquals(err.detail, "unknown test case key: TC-999")
+  assertEquals(f.calls.length, 2)
+})
+
+Deno.test("regression.select sends at most 300 cases, linked ones first", async () => {
+  const many: LibraryCase[] = Array.from({ length: 400 }, (_, i) => ({
+    key: `TC-${String(400 - i).padStart(3, "0")}`,
+    title: `Case ${i}`,
+    type: "positive",
+    priority: "medium",
+    tags: [],
+    requirementKeys: i === 399 ? ["REQ-9"] : [],
+  }))
+  const f = fake({
+    library: many,
+    saved: { [REQ_CHANGED]: { key: "REQ-9", title: "t", body: "" } },
+  })
+  await handle(regReq({ requirementIds: [REQ_CHANGED] }), f.deps)
+  const list = promptText(f.calls[0]).split('<input name="test_cases">\n')[1]!.split(
+    "\n</input>",
+  )[0]!
+  const lines = list.split("\n")
+  assertEquals(lines.length, 300)
+  assert(lines[0]!.startsWith("TC-001 | Case 399"))
+})
+
+Deno.test("regression.select needs a change and is refused for a confidential project", async () => {
+  const f = fake({ library: LIB })
+  assertEquals((await handle(regReq({ changeText: " " }), f.deps)).status, 400)
+  assertEquals((await handle(regReq({ requirementIds: [REQ_CHANGED] }), f.deps)).status, 400)
+  const g = fake({ projectRow: project({ is_confidential: true }) })
+  assertEquals((await (await handle(regReq(), g.deps)).json()).error.code, "confidential_project")
   assertEquals(f.calls.length + g.calls.length, 0)
 })

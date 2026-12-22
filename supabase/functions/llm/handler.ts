@@ -5,6 +5,7 @@
 import { z } from "zod"
 import { DAY_MS, LLM_LIMITS, MINUTE_MS } from "../_shared/limits.ts"
 import {
+  LIBRARY_LOAD_LIMIT,
   type LlmErrorBody,
   type LlmErrorCode,
   type LlmLimitReason,
@@ -16,7 +17,7 @@ import {
   type TaskName,
 } from "../_shared/tasks.ts"
 import type { ProjectContext } from "./prompt.ts"
-import type { SelectedTestCase } from "./tasks/types.ts"
+import type { LibraryCase, SelectedTestCase } from "./tasks/types.ts"
 import { type LLMProvider, type Part, ProviderError, UnparseableOutputError } from "./provider.ts"
 import { RETRYABLE, withBackoff } from "./retry.ts"
 import { tasks } from "./tasks/index.ts"
@@ -45,6 +46,8 @@ export interface UserDb {
   ): Promise<{ key: string; title: string; body: string }[]>
   /** Key, title, preconditions and steps of these test cases, only those in the project. */
   testCasesByIds(projectId: string, ids: string[]): Promise<SelectedTestCase[]>
+  /** The project's test cases, newest first, with their linked requirement keys. */
+  testCaseLibrary(projectId: string, limit: number): Promise<LibraryCase[]>
   downloadImage(path: string): Promise<{ mimeType: string; bytes: Uint8Array }>
   /** Calls recorded since `sinceIso`. */
   countCalls(sinceIso: string): Promise<number>
@@ -360,7 +363,19 @@ async function run(
   if (testCases.length !== wantedCases.length) {
     throw new LlmFailure("bad_request", "A test case was not found in this project.")
   }
-  const ctx = { input, project, outputLanguage, images, requirements, selected, testCases }
+  const library = task.usesTestCaseLibrary && project
+    ? await db.testCaseLibrary(project.id, LIBRARY_LOAD_LIMIT)
+    : []
+  const ctx = {
+    input,
+    project,
+    outputLanguage,
+    images,
+    requirements,
+    selected,
+    testCases,
+    library,
+  }
   // deno-lint-ignore no-explicit-any
   const built = (task as any).build(ctx)
   const parts: Part[] = [...built.parts]
